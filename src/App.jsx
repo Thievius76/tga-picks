@@ -906,20 +906,6 @@ function WinnersCircleView({ history, isAdmin, onSave, showToast, playerNames })
         </div>
       )}
 
-      <div style={S.sectionLabel}>Champions by year</div>
-      <div style={card}>
-        {byYear.length === 0 && <div style={{ padding: 20, fontSize: 13, color: "#5a5448", textAlign: "center" }}>No champions yet</div>}
-        {byYear.map((h, i) => (
-          <div key={`${h.year}-${h.name}`} style={row(i === byYear.length - 1)}>
-            <span style={{ color: "#c9a84c", fontWeight: "bold", width: 48 }}>{h.year}</span>
-            <span style={{ color: "#e8e0cc", flex: 1 }}>{i === 0 ? "👑 " : ""}{h.name}</span>
-            {isAdmin && (
-              <button style={btn("danger", { padding: "4px 10px", fontSize: 10 })} onClick={() => setConfirm({ entry: h, step: 1 })}>Delete</button>
-            )}
-          </div>
-        ))}
-      </div>
-
       <div style={S.sectionLabel}>All-time wins</div>
       <div style={card}>
         {leaders.map((l, i) => {
@@ -936,6 +922,20 @@ function WinnersCircleView({ history, isAdmin, onSave, showToast, playerNames })
             </div>
           );
         })}
+      </div>
+
+      <div style={S.sectionLabel}>Champions by year</div>
+      <div style={card}>
+        {byYear.length === 0 && <div style={{ padding: 20, fontSize: 13, color: "#5a5448", textAlign: "center" }}>No champions yet</div>}
+        {byYear.map((h, i) => (
+          <div key={`${h.year}-${h.name}`} style={row(i === byYear.length - 1)}>
+            <span style={{ color: "#c9a84c", fontWeight: "bold", width: 48 }}>{h.year}</span>
+            <span style={{ color: "#e8e0cc", flex: 1 }}>{i === 0 ? "👑 " : ""}{h.name}</span>
+            {isAdmin && (
+              <button style={btn("danger", { padding: "4px 10px", fontSize: 10 })} onClick={() => setConfirm({ entry: h, step: 1 })}>Delete</button>
+            )}
+          </div>
+        ))}
       </div>
 
       {confirm && (
