@@ -88,6 +88,15 @@ function timeLeft(target, now) {
 
 const LOCK_LABEL = "Thu Dec 10 · 7:00 PM ET";
 
+// ─── Winner's Circle — past champions (shown until the first admin edit saves to the database)
+const HISTORY_KEY = "winners_circle"; // not season-scoped: carries over every year
+const DEFAULT_HISTORY = [
+  { year: 2025, name: "Zach" }, { year: 2024, name: "Nancy" }, { year: 2023, name: "Zach" },
+  { year: 2022, name: "Matt" }, { year: 2021, name: "Zach" }, { year: 2020, name: "Zach" },
+  { year: 2019, name: "Matt" }, { year: 2018, name: "Zach" }, { year: 2017, name: "Matt" },
+  { year: 2016, name: "Matt" },
+];
+
 // Points + tiebreaker (most correct #1 picks)
 function statsFor(player, winners) {
   let pts = 0, firsts = 0;
@@ -115,6 +124,7 @@ export default function App() {
   const [manualLock, setManualLock] = useState(false);
   const [dbError, setDbError] = useState(false);
   const [toast, setToast] = useState(null);
+  const [history, setHistory] = useState(DEFAULT_HISTORY);
   const [now, setNow] = useState(Date.now());
 
   const locked = manualLock || now >= LOCK_TIME.getTime();
@@ -140,6 +150,7 @@ export default function App() {
         if (!row) return;
         if (row.key === WINNERS_KEY) setWinners(row.value || {});
         if (row.key === LOCKED_KEY) setManualLock(row.value?.locked || false);
+        if (row.key === HISTORY_KEY && Array.isArray(row.value?.list)) setHistory(row.value.list);
       })
       .on("postgres_changes", { event: "*", schema: "public", table: "tga_players" }, () => loadPlayers())
       .subscribe();
@@ -155,6 +166,7 @@ export default function App() {
     (data || []).forEach((row) => {
       if (row.key === WINNERS_KEY) setWinners(row.value || {});
       if (row.key === LOCKED_KEY) setManualLock(row.value?.locked || false);
+      if (row.key === HISTORY_KEY && Array.isArray(row.value?.list)) setHistory(row.value.list);
     });
   }
 
@@ -220,6 +232,11 @@ export default function App() {
     showToast(value ? `🏆 Winner set: ${value}` : "Winner cleared");
   }
 
+  async function saveHistory(list) {
+    setHistory(list);
+    await upsertState(HISTORY_KEY, { list });
+  }
+
   async function deletePlayer(name) {
     const { error } = await supabase.from("tga_players").delete().eq("name", name);
     if (error) { showToast("⚠ Couldn't remove — check connection"); return; }
@@ -254,6 +271,7 @@ export default function App() {
       )}
       {tab === "scores" && <ScoreboardView players={players} winners={winners} calc={calc} currentUser={currentUser} locked={locked} />}
       {tab === "breakdown" && <BreakdownView players={players} winners={winners} calc={calc} currentUser={currentUser} locked={locked} />}
+      {tab === "circle" && <WinnersCircleView history={history} isAdmin={isAdmin} onSave={saveHistory} showToast={showToast} playerNames={Object.keys(players)} />}
       {tab === "players" && isAdmin && <PlayersView players={players} calc={calc} onDelete={deletePlayer} />}
       {tab === "admin" && isAdmin && (
         <AdminView winners={winners} manualLock={manualLock} locked={locked} now={now}
@@ -349,6 +367,7 @@ function TabBar({ tab, setTab, isAdmin }) {
     { id: "picks", label: "My Picks" },
     { id: "scores", label: "Scoreboard" },
     { id: "breakdown", label: "Breakdown" },
+    { id: "circle", label: "🏆 Winner's Circle" },
     ...(isAdmin ? [{ id: "admin", label: "⚙ Admin" }, { id: "players", label: "👥 Players" }] : []),
   ];
   return (
@@ -811,6 +830,127 @@ function PlayersView({ players, calc, onDelete }) {
                   else { onDelete(confirm.name); setConfirm(null); }
                 }}>
                 {confirm.step === 1 ? "Yes, remove" : "Delete player"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── Winner's Circle ──────────────────────────────────────────────────────
+function WinnersCircleView({ history, isAdmin, onSave, showToast, playerNames }) {
+  const [year, setYear] = useState(String(Number(SEASON)));
+  const [name, setName] = useState("");
+  const [confirm, setConfirm] = useState(null); // { entry, step }
+
+  const byYear = [...history].sort((a, b) => b.year - a.year);
+
+  // Leaderboard: group names case-insensitively, most wins first, then most recent win
+  const tally = {};
+  history.forEach(({ year, name }) => {
+    const k = name.trim().toLowerCase();
+    if (!tally[k]) tally[k] = { name: name.trim(), wins: 0, years: [] };
+    tally[k].wins += 1;
+    tally[k].years.push(year);
+  });
+  const leaders = Object.values(tally)
+    .map((t) => ({ ...t, years: t.years.sort((a, b) => b - a) }))
+    .sort((a, b) => b.wins - a.wins || b.years[0] - a.years[0] || a.name.localeCompare(b.name));
+  const leaderRank = (i) => {
+    // Shared rank for ties on wins
+    let r = i;
+    while (r > 0 && leaders[r - 1].wins === leaders[i].wins) r--;
+    return r;
+  };
+  const medals = ["🥇", "🥈", "🥉"];
+
+  async function addWinner() {
+    const y = parseInt(year, 10);
+    const typed = name.trim();
+    // Reuse an existing spelling ("nancy" → "Nancy") so win counts stay together
+    const n = [...history.map((h) => h.name), ...playerNames].find((x) => x.toLowerCase() === typed.toLowerCase()) || typed;
+    if (!y || y < 1990 || y > 2100) { showToast("Enter a valid year"); return; }
+    if (!n) { showToast("Enter the winner's name"); return; }
+    if (history.some((h) => h.year === y)) { showToast(`${y} already has a winner — remove it first`); return; }
+    await onSave([...history, { year: y, name: n }]);
+    setName("");
+    showToast(`🏆 ${n} added as the ${y} champion!`);
+  }
+
+  async function removeEntry(entry) {
+    await onSave(history.filter((h) => !(h.year === entry.year && h.name === entry.name)));
+    showToast(`Removed ${entry.year} · ${entry.name}`);
+  }
+
+  const card = { background: "#12121a", border: "1px solid rgba(201,168,76,0.2)", borderRadius: 8, overflow: "hidden", marginBottom: 24 };
+  const row = (last) => ({ display: "flex", alignItems: "center", gap: 12, padding: "11px 14px", borderBottom: last ? "none" : "1px solid rgba(201,168,76,0.08)", fontSize: 14 });
+
+  return (
+    <div style={{ padding: 16, paddingBottom: 60 }}>
+      {isAdmin && (
+        <div style={{ ...card, padding: 14, border: "1px solid rgba(201,168,76,0.5)" }}>
+          <div style={{ fontSize: 11, letterSpacing: 2, textTransform: "uppercase", color: "#c9a84c", marginBottom: 10 }}>Add a champion</div>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <input value={year} onChange={(e) => setYear(e.target.value.replace(/[^0-9]/g, "").slice(0, 4))} inputMode="numeric" placeholder="Year"
+              style={{ ...S.input, width: 90, flex: "none", fontSize: 15, padding: "10px 8px" }} />
+            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Winner's name" list="wc-names"
+              onKeyDown={(e) => e.key === "Enter" && addWinner()}
+              style={{ ...S.input, flex: 1, minWidth: 140, textAlign: "left", fontSize: 15, padding: "10px 12px" }} />
+            <datalist id="wc-names">
+              {[...new Set([...playerNames, ...leaders.map((l) => l.name)])].map((n) => <option key={n} value={n} />)}
+            </datalist>
+            <button style={btn("primary", { padding: "10px 16px" })} onClick={addWinner}>Add</button>
+          </div>
+        </div>
+      )}
+
+      <div style={S.sectionLabel}>Champions by year</div>
+      <div style={card}>
+        {byYear.length === 0 && <div style={{ padding: 20, fontSize: 13, color: "#5a5448", textAlign: "center" }}>No champions yet</div>}
+        {byYear.map((h, i) => (
+          <div key={`${h.year}-${h.name}`} style={row(i === byYear.length - 1)}>
+            <span style={{ color: "#c9a84c", fontWeight: "bold", width: 48 }}>{h.year}</span>
+            <span style={{ color: "#e8e0cc", flex: 1 }}>{i === 0 ? "👑 " : ""}{h.name}</span>
+            {isAdmin && (
+              <button style={btn("danger", { padding: "4px 10px", fontSize: 10 })} onClick={() => setConfirm({ entry: h, step: 1 })}>Delete</button>
+            )}
+          </div>
+        ))}
+      </div>
+
+      <div style={S.sectionLabel}>All-time wins</div>
+      <div style={card}>
+        {leaders.map((l, i) => {
+          const r = leaderRank(i);
+          return (
+            <div key={l.name} style={row(i === leaders.length - 1)}>
+              <span style={{ width: 28, textAlign: "center", fontSize: r < 3 ? 18 : 13, color: "#5a5448" }}>{r < 3 ? medals[r] : r + 1}</span>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ color: "#e8e0cc" }}>{l.name}</div>
+                <div style={{ fontSize: 11, color: "#5a5448", marginTop: 2 }}>{l.years.join(" · ")}</div>
+              </div>
+              <span style={{ color: "#c9a84c", fontSize: 22, fontWeight: "bold" }}>{l.wins}</span>
+              <span style={{ fontSize: 11, color: "#5a5448", width: 30 }}>{l.wins === 1 ? "win" : "wins"}</span>
+            </div>
+          );
+        })}
+      </div>
+
+      {confirm && (
+        <div onClick={() => setConfirm(null)} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.7)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000, padding: 20 }}>
+          <div onClick={(e) => e.stopPropagation()} style={{ background: "#12121a", border: "1px solid #c84040", borderRadius: 10, padding: 22, maxWidth: 340, width: "100%", textAlign: "center" }}>
+            <div style={{ fontSize: 11, letterSpacing: 2, textTransform: "uppercase", color: "#5a5448", marginBottom: 6 }}>Step {confirm.step} of 2</div>
+            <div style={{ fontSize: 18, color: "#e8e0cc", marginBottom: 10 }}>{confirm.step === 1 ? `Delete ${confirm.entry.year} · ${confirm.entry.name}?` : "Are you sure?"}</div>
+            <div style={{ fontSize: 13, color: "#8a8070", marginBottom: 20, lineHeight: 1.5 }}>
+              {confirm.step === 1 ? "This removes the title from the Winner's Circle and their win count." : "This can't be undone — you'd have to add it back by hand."}
+            </div>
+            <div style={{ display: "flex", gap: 10, justifyContent: "center" }}>
+              <button style={btn("sm", { padding: "9px 16px", borderColor: "#5a5448", color: "#8a8070" })} onClick={() => setConfirm(null)}>Cancel</button>
+              <button style={btn("danger", { padding: "9px 16px", fontSize: 11, ...(confirm.step === 2 ? { background: "#c84040", color: "#fff" } : {}) })}
+                onClick={() => { if (confirm.step === 1) setConfirm({ ...confirm, step: 2 }); else { removeEntry(confirm.entry); setConfirm(null); } }}>
+                {confirm.step === 1 ? "Yes, delete" : "Delete title"}
               </button>
             </div>
           </div>
