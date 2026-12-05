@@ -376,6 +376,8 @@ function PicksView({ winners, locked, now, initialPicks, onSave }) {
     dirty.current = true;
     setPicks((prev) => {
       const updated = { ...prev, [catId]: [...(prev[catId] || ["", "", ""])] };
+      // If this game is already in another slot, clear that slot (move it here)
+      if (value) updated[catId] = updated[catId].map((v, i) => (i !== rank && v === value ? "" : v));
       updated[catId][rank] = value;
       clearTimeout(saveTimer.current);
       saveTimer.current = setTimeout(async () => { await onSave(updated); dirty.current = false; }, 700);
@@ -432,7 +434,6 @@ function PicksView({ winners, locked, now, initialPicks, onSave }) {
                 {[0, 1, 2].map((rank) => {
                   const rankColors = ["#c9a84c", "#aaaaaa", "#a0704a"];
                   const rankLabels = ["1st · 3pts", "2nd · 2pts", "3rd · 1pt"];
-                  const otherPicks = catPicks.filter((_, i) => i !== rank);
                   return (
                     <div key={rank} style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 8 }}>
                       <div style={{ width: 28, height: 28, borderRadius: "50%", border: `1px solid ${rankColors[rank]}`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 10, fontWeight: "bold", color: rankColors[rank], flexShrink: 0, background: `${rankColors[rank]}18` }}>{rank + 1}</div>
@@ -441,7 +442,7 @@ function PicksView({ winners, locked, now, initialPicks, onSave }) {
                         onChange={(e) => updatePick(cat.id, rank, e.target.value)}
                         style={{ flex: 1, minWidth: 0, padding: "9px 10px", background: "#1f1f30", border: "1px solid rgba(201,168,76,0.2)", color: "#e8e0cc", fontSize: 14, borderRadius: 4, fontFamily: "inherit", outline: "none" }}>
                         <option value="">— Select —</option>
-                        {cat.nominees.map((n) => <option key={n} value={n} disabled={otherPicks.includes(n)}>{n}</option>)}
+                        {cat.nominees.map((n) => <option key={n} value={n}>{n}</option>)}
                       </select>
                     </div>
                   );
