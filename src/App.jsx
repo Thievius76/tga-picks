@@ -7,38 +7,49 @@ const supabase = createClient(
   import.meta.env.VITE_SUPABASE_ANON_KEY
 );
 
-// ─── Default categories (fallback while website fetch loads) ──────────────
-const DEFAULT_CATEGORIES = [
-  { id: "goty", name: "Game of the Year", nominees: ["Clair Obscur: Expedition 33","Hollow Knight: Silksong","Kingdom Come: Deliverance II","Death Stranding 2: On the Beach","Ghost of Yotei","Hades II"] },
-  { id: "direction", name: "Best Game Direction", nominees: ["Clair Obscur: Expedition 33","Hades II","Split Fiction","Death Stranding 2: On the Beach","Ghost of Yotei"] },
-  { id: "narrative", name: "Best Narrative", nominees: ["Clair Obscur: Expedition 33","Kingdom Come: Deliverance II","Death Stranding 2: On the Beach","Ghost of Yotei","Silent Hill F"] },
-  { id: "artdir", name: "Best Art Direction", nominees: ["Clair Obscur: Expedition 33","Hollow Knight: Silksong","Hades II","Death Stranding 2: On the Beach","Ghost of Yotei"] },
-  { id: "score", name: "Best Score and Music", nominees: ["Lorien Testard (Clair Obscur: Expedition 33)","Christopher Larkin (Hollow Knight: Silksong)","Darren Korb (Hades II)","Woodkid and Ludvig Forssell (Death Stranding 2)","Toma Otowa (Ghost of Yotei)"] },
-  { id: "audio", name: "Best Audio Design", nominees: ["Clair Obscur: Expedition 33","Death Stranding 2: On the Beach","Silent Hill F","Ghost of Yotei","Battlefield 6"] },
-  { id: "perf", name: "Best Performance", nominees: ["Ben Starr (Clair Obscur: Expedition 33)","Jennifer English (Clair Obscur: Expedition 33)","Charlie Cox (Clair Obscur: Expedition 33)","Konatsu Kato (Silent Hill F)","Troy Baker (Indiana Jones)","Erika Ishii (Ghost of Yotei)"] },
-  { id: "impact", name: "Games For Impact", nominees: ["South of Midnight","Consume Me","Despelote","Wanderstop","Lost Records: Bloom & Rage"] },
-  { id: "ongoing", name: "Best Ongoing", nominees: ["Final Fantasy XIV","Helldivers 2","Marvel Rivals","Fortnite","No Man's Sky"] },
-  { id: "indie", name: "Best Indie", nominees: ["Clair Obscur: Expedition 33","Hollow Knight: Silksong","Hades II","Blue Prince","Absolum"] },
-  { id: "mobile", name: "Best Mobile Game", nominees: ["Wuthering Waves","Uma Musume: Pretty Derby","Persona 5: The Phantom X","Sonic Rumble","Destiny: Rising"] },
-  { id: "community", name: "Best Community Support", nominees: ["Baldur's Gate 3","Final Fantasy XIV","Helldivers 2","No Man's Sky","Fortnite"] },
-  { id: "access", name: "Innovation In Accessibility", nominees: ["South of Midnight","Doom: The Dark Ages","EA Sports FC 26","Atomfall","Assassin's Creed Shadows"] },
-  { id: "vrar", name: "Best VR/AR Game", nominees: ["Alien: Rogue Incursion","Marvel's Deadpool VR","Ghost Town","The Midnight Walk","Arken Age"] },
-  { id: "action", name: "Best Action", nominees: ["Hades II","Doom: The Dark Ages","Ninja Gaiden 4","Battlefield 6","Clair Obscur: Expedition 33"] },
-  { id: "actadv", name: "Best Action/Adventure", nominees: ["Hollow Knight: Silksong","Death Stranding 2: On the Beach","Indiana Jones and the Great Circle","Ghost of Yotei","Split Fiction"] },
-  { id: "rpg", name: "Best RPG", nominees: ["Clair Obscur: Expedition 33","Kingdom Come: Deliverance II","Monster Hunter Wilds","Avowed","The Outer Worlds 2"] },
-  { id: "fight", name: "Best Fighting", nominees: ["Fatal Fury: City of the Wolves","Virtua Fighter 5 R.E.V.O.","2XKO","Capcom Fighting Collection 2","Mortal Kombat: Legacy Kollection"] },
-  { id: "family", name: "Best Family", nominees: ["Donkey Kong Bananza","Mario Kart World","Split Fiction","Lego Party","Sonic Racing: Crossworlds"] },
-  { id: "simstrat", name: "Best Sim/Strategy", nominees: ["Final Fantasy Tactics: The Ivalice Chronicles","Sid Meier's Civilization VII","The Alters","Jurassic World Evolution 3","Tempest Rising"] },
-  { id: "sports", name: "Best Sports/Racing", nominees: ["Rematch","Mario Kart World","EA Sports FC 26","F1 25","Sonic Racing: Crossworlds"] },
-  { id: "multi", name: "Best Multiplayer", nominees: ["Arc Raiders","Peak","Split Fiction","Elden Ring Nightreign","Battlefield 6"] },
-  { id: "creator", name: "Content Creator of the Year", nominees: ["The Burnt Peanut","Moistcr1tikal","Caedrel","Kai Cenat","Sakura Miko"] },
-  { id: "debutindie", name: "Best Debut Indie", nominees: ["Clair Obscur: Expedition 33","Blue Prince","Despelote","Dispatch","Wanderstop"] },
-  { id: "anticipated", name: "Most Anticipated Game", nominees: ["GTA VI","The Witcher IV","Marvel's Wolverine","007 First Light","Resident Evil Requiem"] },
-  { id: "adapt", name: "Best Adaptation", nominees: ["The Last of Us: Season 2","Devil May Cry","A Minecraft Movie","Splinter Cell: DeathWatch","Until Dawn"] },
-  { id: "esportsgame", name: "Best Esports Game", nominees: ["Counter-Strike 2","League of Legends","Valorant","Dota 2","PUBG Mobile"] },
-  { id: "esportsathlete", name: "Best Esports Athlete", nominees: ["Zyw0o (CS2)","Chovy (LoL)","Brawk (Valorant)","F0rsaken (Valorant)","Kakeru (Street Fighter)"] },
-  { id: "esportsteam", name: "Best Esports Team", nominees: ["Gen.G (LoL)","Team Falcons (Dota 2)","Team Vitality (CS2)","NGR (Valorant)","Team Liquid PH"] }
+// ─── Season settings — update these each year ─────────────────────────────
+const SEASON = "2026";
+const PK = `y${SEASON}`; // picks are stored under this key so old years never mix in
+const SHOW_TIME = new Date("2026-12-10T19:30:00-05:00"); // 7:30 PM ET
+const LOCK_TIME = new Date("2026-12-10T19:00:00-05:00"); // picks lock 30 min before
+const ADMIN_PIN = "doritospope"; // case-insensitive
+const WINNERS_KEY = `winners_${SEASON}`;
+const LOCKED_KEY = `locked_${SEASON}`;
+
+// ─── 2026 nominees (from the official Nov 17 announcement) ────────────────
+const CATEGORIES = [
+  { id: "goty", name: "Game of the Year", nominees: ["007 First Light", "CONTROL Resonant", "Grand Theft Auto VI", "The Legend of Zelda: Ocarina of Time", "Phantom Blade Zero", "Resident Evil Requiem"] },
+  { id: "direction", name: "Best Game Direction", nominees: ["CONTROL Resonant", "Grand Theft Auto VI", "Phantom Blade Zero", "PRAGMATA", "Resident Evil Requiem"] },
+  { id: "narrative", name: "Best Narrative", nominees: ["007 First Light", "The Blood of Dawnwalker", "CONTROL Resonant", "Grand Theft Auto VI", "Resident Evil Requiem"] },
+  { id: "artdir", name: "Best Art Direction", nominees: ["CONTROL Resonant", "Grand Theft Auto VI", "MOUSE: P.I. for Hire", "The Legend of Zelda: Ocarina of Time", "Phantom Blade Zero"] },
+  { id: "score", name: "Best Score and Music", nominees: ["Ace Combat 8: Wings of Theve", "Grand Theft Auto VI", "Mixtape", "The Legend of Zelda: Ocarina of Time", "Phantom Blade Zero"] },
+  { id: "audio", name: "Best Audio Design", nominees: ["Ace Combat 8: Wings of Theve", "CONTROL Resonant", "Grand Theft Auto VI", "Resident Evil Requiem", "Star Wars: Galactic Racer"] },
+  { id: "perf", name: "Best Performance", nominees: ["Angela Sant'albo (Resident Evil Requiem)", "Liam McIntyre (Marvel's Wolverine)", "Manni L. Perez (Grand Theft Auto VI)", "Patrick Gibson (007 First Light)", "Rahul Kohli (Saros)"] },
+  { id: "access", name: "Innovation in Accessibility", nominees: ["Assassin's Creed Black Flag Resynced", "Forza Horizon 6", "Gears of War: E-Day", "Marvel's Wolverine", "Rhythm Heaven Groove"] },
+  { id: "impact", name: "Games for Impact", nominees: ["Big Walk", "Cairn", "Forever Ago", "Life is Strange: Reunion", "Lily's World XD", "Mixtape"] },
+  { id: "ongoing", name: "Best Ongoing Game", nominees: ["ARC Raiders", "Final Fantasy XIV", "Fortnite", "No Man's Sky", "The Witcher 3: Wild Hunt"] },
+  { id: "community", name: "Best Community Support", nominees: ["Crimson Desert", "Helldivers II", "No Man's Sky", "The Witcher 3: Wild Hunt", "Warframe"] },
+  { id: "indie", name: "Best Independent Game", nominees: ["Big Walk", "Cairn", "Denshattack!", "Mewgenics!", "Mina the Hollower"] },
+  { id: "debutindie", name: "Best Debut Indie Game", nominees: ["Dressmaker", "Esoteric Ebb", "Orbitals", "REPLACED", "Silver Pines"] },
+  { id: "mobile", name: "Best Mobile Game", nominees: ["Arknights: Endfield", "Monster Hunter Outlanders", "Neverness to Everness", "Pokemon Champions", "Where Winds Meet"] },
+  { id: "vrar", name: "Best VR / AR", nominees: ["Forefront", "Into the Radius 2", "Little Nightmares VR: Altered Echoes", "Teenage Mutant Ninja Turtles: Empire City", "Thief VR: Legacy of Shadow"] },
+  { id: "action", name: "Best Action Game", nominees: ["Ace Combat 8: Wings of Theve", "Gears of War: E-Day", "Onimusha: Way of the Sword", "Phantom Blade Zero", "Saros"] },
+  { id: "actadv", name: "Best Action / Adventure", nominees: ["007 First Light", "CONTROL Resonant", "Grand Theft Auto VI", "PRAGMATA", "Resident Evil Requiem", "The Legend of Zelda: Ocarina of Time"] },
+  { id: "rpg", name: "Best Role-Playing", nominees: ["The Blood of Dawnwalker", "Final Fantasy Resonance", "Fire Emblem: Fortune's Weave", "Monster Hunter Stories 3: Twisted Reflection", "Trails in the Sky 2nd Chapter"] },
+  { id: "fight", name: "Best Fighting", nominees: ["2XKO", "Avatar Legends: The Fighting Game", "Invincible VS", "MARVEL Tokon: Fighting Souls", "My Hero Academia: All's Justice"] },
+  { id: "family", name: "Best Family", nominees: ["Big Walk", "LEGO Batman: Legacy of the Dark Knight", "Nintendo Switch Sports Resort", "Pokemon Pokopia", "Yoshi and the Mysterious Book"] },
+  { id: "simstrat", name: "Best Simulation / Strategy", nominees: ["Mewgenics!", "Planet Zoo 2", "Pokemon Pokopia", "Slay the Spire 2", "Star Wars Zero Company"] },
+  { id: "sports", name: "Best Sports / Racing", nominees: ["EA Sports FC 27", "Forza Horizon 6", "Nintendo Switch Sports Resort", "Screamer", "Star Wars: Galactic Racer"] },
+  { id: "multi", name: "Best Multiplayer", nominees: ["Big Walk", "Call of Duty: Modern Warfare 4", "Gears of War: E-Day", "Marathon", "Meccha Chameleon", "Orbitals"] },
+  { id: "adapt", name: "Best Adaptation", nominees: ["Cyberpunk: Edgerunners 2", "Fallout (Season 2)", "Mortal Kombat II", "Resident Evil", "The Super Mario Galaxy Movie"] },
+  { id: "ugc", name: "Best User Creation", nominees: ["A Dream of Silence: Revamped", "Create Aeronautics", "Nopixel V", "Star Wars Droid Tycoon", "TTK"] },
+  { id: "creator", name: "Content Creator of the Year", nominees: ["CDawg", "Cellbit", "iShowSpeed", "LilSimsie", "OhnePixel"] },
+  { id: "esportsathlete", name: "Best Esports Athlete", nominees: ["Chovy", "Donk", "Erde", "Yatoro", "ZywOo"] },
+  { id: "esportsgame", name: "Best Esports Game", nominees: ["Counter-Strike 2", "Dota 2", "League of Legends", "Mobile Legends: Bang Bang", "VALORANT"] },
+  { id: "esportsteam", name: "Best Esports Team", nominees: ["Gen.G (LoL)", "LOUD (VALORANT)", "Team Falcons (CS2)", "Team Falcons (Rocket League)", "Team Spirit (Dota 2)", "Team Vitality (CS2)"] },
+  { id: "anticipated", name: "Most Anticipated Game", nominees: ["Fable", "Final Fantasy VII Revelation", "God of War Laufey", "Resident Evil Veronica", "The Witcher IV"] },
 ];
+const categories = CATEGORIES;
 
 // ─── Styles ────────────────────────────────────────────────────────────────
 const S = {
@@ -47,11 +58,12 @@ const S = {
   trophyIcon: { fontSize: 56, marginBottom: "1rem" },
   tgaTitle: { fontSize: 13, letterSpacing: 4, textTransform: "uppercase", color: "#c9a84c", marginBottom: "0.5rem" },
   bigTitle: { fontSize: 36, fontWeight: "normal", color: "#e8e0cc", marginBottom: "0.5rem", lineHeight: 1.2 },
-  subTitle: { fontSize: 14, color: "#8a8070", marginBottom: "2.5rem" },
+  subTitle: { fontSize: 14, color: "#8a8070", marginBottom: "1.5rem" },
   input: { width: "100%", padding: "12px 16px", background: "#1a1a26", border: "1px solid rgba(201,168,76,0.5)", color: "#e8e0cc", fontSize: 16, fontFamily: "inherit", borderRadius: 6, outline: "none", textAlign: "center", boxSizing: "border-box" },
   header: { display: "flex", alignItems: "center", justifyContent: "space-between", padding: "12px 20px", borderBottom: "1px solid rgba(201,168,76,0.2)", background: "#0a0a0f", position: "sticky", top: 0, zIndex: 10 },
   logo: { fontSize: 13, letterSpacing: 3, textTransform: "uppercase", color: "#c9a84c" },
   tabBar: { display: "flex", borderBottom: "1px solid rgba(201,168,76,0.2)", background: "#12121a", overflowX: "auto" },
+  sectionLabel: { fontSize: 11, letterSpacing: 3, textTransform: "uppercase", color: "#7a6030", marginBottom: 12, paddingBottom: 8, borderBottom: "1px solid rgba(201,168,76,0.2)" },
 };
 
 function btn(variant = "outline", extra = {}) {
@@ -59,8 +71,35 @@ function btn(variant = "outline", extra = {}) {
   if (variant === "primary") return { ...base, background: "#c9a84c", color: "#0a0a0f", fontWeight: "bold" };
   if (variant === "danger") return { ...base, borderColor: "#c84040", color: "#c84040" };
   if (variant === "sm") return { ...base, padding: "5px 12px", fontSize: 11 };
-  if (variant === "ghost") return { ...base, border: "none", color: "#8a8070", letterSpacing: 0 };
   return base;
+}
+
+function timeLeft(target, now) {
+  const ms = target - now;
+  if (ms <= 0) return null;
+  const d = Math.floor(ms / 86400000);
+  const h = Math.floor((ms % 86400000) / 3600000);
+  const m = Math.floor((ms % 3600000) / 60000);
+  if (d > 0) return `${d}d ${h}h`;
+  if (h > 0) return `${h}h ${m}m`;
+  return `${m}m`;
+}
+
+const LOCK_LABEL = "Thu Dec 10 · 7:00 PM ET";
+
+// Points + tiebreaker (most correct #1 picks)
+function statsFor(player, winners) {
+  let pts = 0, firsts = 0;
+  if (!player) return { pts, firsts };
+  categories.forEach((cat) => {
+    const w = winners[cat.id];
+    if (!w) return;
+    const rank = (player.picks?.[cat.id] || []).indexOf(w);
+    if (rank === 0) { pts += 3; firsts += 1; }
+    else if (rank === 1) pts += 2;
+    else if (rank === 2) pts += 1;
+  });
+  return { pts, firsts };
 }
 
 // ─── Main App ─────────────────────────────────────────────────────────────
@@ -70,204 +109,103 @@ export default function App() {
   const [currentUser, setCurrentUser] = useState(null);
   const [isAdmin, setIsAdmin] = useState(false);
   const [nameInput, setNameInput] = useState("");
-  const [categories, setCategories] = useState(DEFAULT_CATEGORIES);
-  const [catSource, setCatSource] = useState("default"); // default | website | cached
   const [players, setPlayers] = useState({});
   const [winners, setWinners] = useState({});
-  const [locked, setLocked] = useState(false);
+  const [manualLock, setManualLock] = useState(false);
+  const [dbError, setDbError] = useState(false);
   const [toast, setToast] = useState(null);
-  const [openCats, setOpenCats] = useState({});
-  const [autoDetecting, setAutoDetecting] = useState(false);
-  const [lastAutoCheck, setLastAutoCheck] = useState(null);
-  const [catFetching, setCatFetching] = useState(false);
-  const autoDetectRef = useRef(null);
-  const picksRef = useRef({});
+  const [now, setNow] = useState(Date.now());
 
-  // ── Toast helper ──────────────────────────────────────────────────────
+  const locked = manualLock || now >= LOCK_TIME.getTime();
+
   const showToast = useCallback((msg, dur = 2500) => {
     setToast(msg);
     setTimeout(() => setToast(null), dur);
   }, []);
 
-  // ── Load state from Supabase on mount ────────────────────────────────
+  // Clock tick for countdown + auto-lock
   useEffect(() => {
-    loadFromSupabase();
-    fetchCategoriesFromWebsite();
+    const t = setInterval(() => setNow(Date.now()), 15000);
+    return () => clearInterval(t);
   }, []);
 
-  // ── Supabase realtime subscription ───────────────────────────────────
+  // Load + realtime
   useEffect(() => {
+    loadAll();
     const channel = supabase
       .channel("tga-realtime")
       .on("postgres_changes", { event: "*", schema: "public", table: "tga_state" }, (payload) => {
         const row = payload.new;
         if (!row) return;
-        if (row.key === "winners") setWinners(row.value || {});
-        if (row.key === "locked") setLocked(row.value?.locked || false);
-        if (row.key === "categories") {
-          setCategories(row.value?.categories || DEFAULT_CATEGORIES);
-          setCatSource("website");
-        }
+        if (row.key === WINNERS_KEY) setWinners(row.value || {});
+        if (row.key === LOCKED_KEY) setManualLock(row.value?.locked || false);
       })
-      .on("postgres_changes", { event: "*", schema: "public", table: "tga_players" }, () => {
-        loadPlayers();
-      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "tga_players" }, () => loadPlayers())
       .subscribe();
-    return () => supabase.removeChannel(channel);
+    // Fallback refresh every 30s in case realtime drops (phones sleeping, etc.)
+    const poll = setInterval(loadAll, 30000);
+    return () => { supabase.removeChannel(channel); clearInterval(poll); };
   }, []);
 
-  async function loadFromSupabase() {
+  async function loadAll() {
     await loadPlayers();
-    const { data } = await supabase.from("tga_state").select("*");
-    if (data) {
-      data.forEach((row) => {
-        if (row.key === "winners") setWinners(row.value || {});
-        if (row.key === "locked") setLocked(row.value?.locked || false);
-        if (row.key === "categories" && row.value?.categories?.length) {
-          setCategories(row.value.categories);
-          setCatSource("cached");
-        }
-      });
-    }
+    const { data, error } = await supabase.from("tga_state").select("*");
+    if (error) { setDbError(true); return; }
+    (data || []).forEach((row) => {
+      if (row.key === WINNERS_KEY) setWinners(row.value || {});
+      if (row.key === LOCKED_KEY) setManualLock(row.value?.locked || false);
+    });
   }
 
   async function loadPlayers() {
-    const { data } = await supabase.from("tga_players").select("*");
-    if (data) {
-      const map = {};
-      data.forEach((p) => (map[p.name] = p));
-      setPlayers(map);
-    }
+    const { data, error } = await supabase.from("tga_players").select("*");
+    if (error) { setDbError(true); return {}; }
+    setDbError(false);
+    const map = {};
+    (data || []).forEach((p) => {
+      if (p.picks && p.picks[PK]) map[p.name] = { ...p, picks: p.picks[PK] };
+    });
+    setPlayers(map);
+    return map;
   }
 
   async function upsertState(key, value) {
-    await supabase.from("tga_state").upsert({ key, value }, { onConflict: "key" });
+    const { error } = await supabase.from("tga_state").upsert({ key, value, updated_at: new Date().toISOString() }, { onConflict: "key" });
+    if (error) showToast("⚠ Couldn't save — check connection");
   }
-
-  // ── Fetch categories from TGA website via Claude ──────────────────────
-  async function fetchCategoriesFromWebsite() {
-    setCatFetching(true);
-    try {
-      // Use Claude with web search to get current nominees from TGA
-      const res = await fetch("https://api.anthropic.com/v1/messages", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          model: "claude-sonnet-4-20250514",
-          max_tokens: 4000,
-          tools: [{ type: "web_search_20250305", name: "web_search" }],
-          system: `You fetch the current year's Game Awards nominees from https://thegameawards.com/nominees and return ONLY a JSON array. 
-Each element: { "id": "snake_case_id", "name": "Category Name", "nominees": ["Nominee 1", ...] }.
-No markdown, no explanation, no backticks. Pure JSON array only.
-Use the exact nominee names as shown on the website.
-If the nominees page isn't available yet, return an empty array [].`,
-          messages: [{ role: "user", content: "Fetch the current Game Awards nominees from thegameawards.com/nominees and return the JSON array." }],
-        }),
-      });
-      const data = await res.json();
-      const text = data.content?.filter((b) => b.type === "text").map((b) => b.text).join("");
-      if (text) {
-        const clean = text.replace(/```json|```/g, "").trim();
-        const parsed = JSON.parse(clean);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          setCategories(parsed);
-          setCatSource("website");
-          await upsertState("categories", { categories: parsed, fetched: new Date().toISOString() });
-          showToast("✓ Categories updated from TGA website");
-        }
-      }
-    } catch (e) {
-      console.log("Category fetch failed, using cached/default", e);
-    }
-    setCatFetching(false);
-  }
-
-  // ── Auto-detect winners during show ──────────────────────────────────
-  async function checkForNewWinners(currentWinners) {
-    setLastAutoCheck(new Date());
-    try {
-      const res = await fetch("https://api.anthropic.com/v1/messages", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          model: "claude-sonnet-4-20250514",
-          max_tokens: 2000,
-          tools: [{ type: "web_search_20250305", name: "web_search" }],
-          system: `You check The Game Awards website and social media for newly announced winners during the live show.
-Return ONLY a JSON object mapping category_id to winner_name for any categories where a winner has been announced.
-Only include categories where you are CERTAIN a winner was announced tonight.
-Use these exact category IDs: ${categories.map((c) => c.id).join(", ")}.
-No markdown, no explanation. Pure JSON object like: {"goty": "Game Name", "direction": "Game Name"}
-If no new winners found beyond what's already known, return: {}`,
-          messages: [{
-            role: "user",
-            content: `Check for newly announced Game Awards winners. Already known winners: ${JSON.stringify(currentWinners)}. Return only NEW winners not in that list.`,
-          }],
-        }),
-      });
-      const data = await res.json();
-      const text = data.content?.filter((b) => b.type === "text").map((b) => b.text).join("") || "";
-      const clean = text.replace(/```json|```/g, "").trim();
-      if (!clean || clean === "{}") return;
-      const newWinners = JSON.parse(clean);
-      const validNewWinners = {};
-      Object.entries(newWinners).forEach(([catId, winner]) => {
-        const cat = categories.find((c) => c.id === catId);
-        if (cat && winner && !currentWinners[catId]) {
-          validNewWinners[catId] = winner;
-        }
-      });
-      if (Object.keys(validNewWinners).length > 0) {
-        const merged = { ...currentWinners, ...validNewWinners };
-        await upsertState("winners", merged);
-        setWinners(merged);
-        const catNames = Object.keys(validNewWinners).map((id) => categories.find((c) => c.id === id)?.name).filter(Boolean);
-        showToast(`🏆 ${catNames.join(", ")} announced!`, 4000);
-      }
-    } catch (e) {
-      console.log("Auto-detect check failed:", e);
-    }
-  }
-
-  function startAutoDetect() {
-    setAutoDetecting(true);
-    checkForNewWinners(winners);
-    autoDetectRef.current = setInterval(() => {
-      setWinners((w) => { checkForNewWinners(w); return w; });
-    }, 3 * 60 * 1000); // every 3 minutes
-  }
-
-  function stopAutoDetect() {
-    setAutoDetecting(false);
-    clearInterval(autoDetectRef.current);
-  }
-
-  useEffect(() => () => clearInterval(autoDetectRef.current), []);
 
   // ── Join ──────────────────────────────────────────────────────────────
-  async function joinAs(role) {
-    const name = nameInput.trim();
-    if (!name) { showToast("Enter your name first!"); return; }
+  async function joinAs(role, pin) {
+    const typed = nameInput.trim();
     if (role === "admin") {
+      if ((pin || "").trim().toLowerCase() !== ADMIN_PIN) { showToast("Wrong admin PIN"); return; }
       setIsAdmin(true);
-    } else {
-      setIsAdmin(false);
-      if (!players[name]) {
-        await supabase.from("tga_players").upsert({ name, picks: {}, updated_at: new Date().toISOString() }, { onConflict: "name" });
-        await loadPlayers();
-      }
+      setCurrentUser(typed || "Admin");
+      setScreen("app");
+      setTab("admin");
+      return;
     }
+    if (!typed) { showToast("Enter your name first!"); return; }
+    // Match an existing player regardless of capitalization ("zach" = "Zach")
+    const existing = Object.keys(players).find((n) => n.toLowerCase() === typed.toLowerCase());
+    const name = existing || typed;
+    if (!existing) {
+      if (locked) { showToast("Picks are locked — joining is closed"); return; }
+      const { error } = await supabase.from("tga_players").upsert({ name, picks: { [PK]: {} }, updated_at: new Date().toISOString() }, { onConflict: "name" });
+      if (error) { showToast("⚠ Couldn't join — check connection"); return; }
+      await loadPlayers();
+    }
+    setIsAdmin(false);
     setCurrentUser(name);
-    picksRef.current = players[name]?.picks || {};
     setScreen("app");
     setTab("picks");
   }
 
-  // ── Save picks ────────────────────────────────────────────────────────
   async function savePicks(picks) {
     if (!currentUser || isAdmin) return;
-    picksRef.current = picks;
-    await supabase.from("tga_players").upsert({ name: currentUser, picks, updated_at: new Date().toISOString() }, { onConflict: "name" });
+    if (manualLock || Date.now() >= LOCK_TIME.getTime()) { showToast("🔒 Picks are locked"); return; }
+    const { error } = await supabase.from("tga_players").upsert({ name: currentUser, picks: { [PK]: picks }, updated_at: new Date().toISOString() }, { onConflict: "name" });
+    if (error) { showToast("⚠ Not saved — check connection"); return; }
     showToast("✓ Picks saved");
     loadPlayers();
   }
@@ -277,68 +215,40 @@ If no new winners found beyond what's already known, return: {}`,
     if (value) updated[catId] = value;
     else delete updated[catId];
     setWinners(updated);
-    await upsertState("winners", updated);
+    await upsertState(WINNERS_KEY, updated);
     showToast(value ? `🏆 Winner set: ${value}` : "Winner cleared");
   }
 
   async function toggleLock() {
-    const next = !locked;
-    setLocked(next);
-    await upsertState("locked", { locked: next });
-    showToast(next ? "🔒 Picks locked!" : "🔓 Picks unlocked");
+    const next = !manualLock;
+    setManualLock(next);
+    await upsertState(LOCKED_KEY, { locked: next });
+    showToast(next ? "🔒 Picks locked!" : "🔓 Manual lock removed");
   }
 
-  function calcScore(playerName) {
-    const p = players[playerName];
-    if (!p) return 0;
-    let total = 0;
-    categories.forEach((cat) => {
-      const w = winners[cat.id];
-      if (!w) return;
-      const picks = p.picks?.[cat.id] || [];
-      const rank = picks.indexOf(w);
-      if (rank === 0) total += 3;
-      else if (rank === 1) total += 2;
-      else if (rank === 2) total += 1;
-    });
-    return total;
-  }
+  const calc = (name) => statsFor(players[name], winners);
 
-  // ── Render ────────────────────────────────────────────────────────────
   if (screen === "splash") return (
-    <Splash
-      nameInput={nameInput} setNameInput={setNameInput}
-      joinAs={joinAs} players={players}
-      catSource={catSource} catFetching={catFetching}
-      categories={categories} fetchCategoriesFromWebsite={fetchCategoriesFromWebsite}
-      toast={toast}
-    />
+    <Splash nameInput={nameInput} setNameInput={setNameInput} joinAs={joinAs}
+      players={players} locked={locked} now={now} dbError={dbError} toast={toast} />
   );
 
   return (
     <div style={S.app}>
-      <Header currentUser={currentUser} isAdmin={isAdmin} onExit={() => { setScreen("splash"); stopAutoDetect(); }} />
+      <Header currentUser={currentUser} isAdmin={isAdmin} onExit={() => setScreen("splash")} />
       <TabBar tab={tab} setTab={setTab} isAdmin={isAdmin} />
+      {dbError && <div style={{ padding: "8px 16px", background: "rgba(200,64,64,0.15)", color: "#e08080", fontSize: 12, textAlign: "center" }}>⚠ Can't reach the database right now — changes may not save.</div>}
       {tab === "picks" && (
-        <PicksView
-          categories={categories} players={players} currentUser={currentUser}
-          winners={winners} locked={locked && !isAdmin}
-          initialPicks={players[currentUser]?.picks || {}}
-          onSave={savePicks} showToast={showToast}
-        />
+        isAdmin
+          ? <div style={{ padding: 24, color: "#8a8070", fontSize: 14, textAlign: "center" }}>You're in admin mode. To make your own picks, exit and join as a player.</div>
+          : <PicksView key={currentUser} winners={winners} locked={locked} now={now}
+              initialPicks={players[currentUser]?.picks || {}} onSave={savePicks} />
       )}
-      {tab === "scores" && <ScoreboardView categories={categories} players={players} winners={winners} calcScore={calcScore} currentUser={currentUser} />}
-      {tab === "breakdown" && <BreakdownView categories={categories} players={players} winners={winners} calcScore={calcScore} currentUser={currentUser} />}
+      {tab === "scores" && <ScoreboardView players={players} winners={winners} calc={calc} currentUser={currentUser} locked={locked} />}
+      {tab === "breakdown" && <BreakdownView players={players} winners={winners} calc={calc} currentUser={currentUser} locked={locked} />}
       {tab === "admin" && isAdmin && (
-        <AdminView
-          categories={categories} winners={winners} locked={locked}
-          setWinner={setWinner} toggleLock={toggleLock}
-          players={players} calcScore={calcScore}
-          autoDetecting={autoDetecting} lastAutoCheck={lastAutoCheck}
-          startAutoDetect={startAutoDetect} stopAutoDetect={stopAutoDetect}
-          fetchCategoriesFromWebsite={fetchCategoriesFromWebsite} catFetching={catFetching}
-          catSource={catSource}
-        />
+        <AdminView winners={winners} manualLock={manualLock} locked={locked} now={now}
+          setWinner={setWinner} toggleLock={toggleLock} players={players} />
       )}
       {toast && (
         <div style={{ position: "fixed", bottom: 24, left: "50%", transform: "translateX(-50%)", background: "#1a1a26", border: "1px solid rgba(201,168,76,0.5)", color: "#e8e0cc", padding: "10px 20px", borderRadius: 6, fontSize: 13, zIndex: 999, whiteSpace: "nowrap", pointerEvents: "none" }}>
@@ -350,41 +260,53 @@ If no new winners found beyond what's already known, return: {}`,
 }
 
 // ─── Splash Screen ────────────────────────────────────────────────────────
-function Splash({ nameInput, setNameInput, joinAs, players, catSource, catFetching, categories, fetchCategoriesFromWebsite, toast }) {
-  const playerNames = Object.keys(players);
+function Splash({ nameInput, setNameInput, joinAs, players, locked, now, dbError, toast }) {
+  const [showPin, setShowPin] = useState(false);
+  const [pin, setPin] = useState("");
+  const playerNames = Object.keys(players).sort((a, b) => a.localeCompare(b));
+  const left = timeLeft(LOCK_TIME, now);
   return (
     <div style={S.splash}>
       <div style={S.trophyIcon}>🏆</div>
-      <div style={S.tgaTitle}>The Game Awards</div>
+      <div style={S.tgaTitle}>The Game Awards {SEASON}</div>
       <div style={S.bigTitle}>Picks Challenge</div>
-      <div style={S.subTitle}>Predict the winners. Watch live. Compete with friends.</div>
+      <div style={S.subTitle}>Rank your top 3 in every category. 3 · 2 · 1 points.</div>
+
+      <div style={{ fontSize: 13, marginBottom: "1.5rem", padding: "8px 16px", border: "1px solid rgba(201,168,76,0.3)", borderRadius: 20, color: locked ? "#c84040" : "#c9a84c" }}>
+        {locked ? "🔒 Picks are locked — enjoy the show!" : `⏳ Picks lock ${LOCK_LABEL} · ${left} left`}
+      </div>
 
       <div style={{ width: "100%", maxWidth: 320, marginBottom: "1rem" }}>
-        <input
-          style={S.input} value={nameInput} placeholder="Enter your name"
+        <input style={S.input} value={nameInput} placeholder="Enter your name"
           onChange={(e) => setNameInput(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && joinAs("player")}
-          maxLength={24} autoComplete="off"
-        />
+          maxLength={24} autoComplete="off" />
+        <div style={{ fontSize: 11, color: "#5a5448", marginTop: 6 }}>Coming back? Type the same name to pick up where you left off.</div>
       </div>
       <div style={{ display: "flex", gap: 12, marginBottom: "1.5rem", flexWrap: "wrap", justifyContent: "center" }}>
-        <button style={btn("primary")} onClick={() => joinAs("player")}>Join as Player</button>
-        <button style={btn()} onClick={() => joinAs("admin")}>Admin Login</button>
+        <button style={btn("primary")} onClick={() => joinAs("player")}>{locked ? "View my picks" : "Make my picks"}</button>
+        {!showPin && <button style={btn("sm", { border: "none", color: "#5a5448" })} onClick={() => setShowPin(true)}>Admin</button>}
       </div>
+      {showPin && (
+        <div style={{ display: "flex", gap: 8, marginBottom: "1.5rem", width: "100%", maxWidth: 320 }}>
+          <input style={{ ...S.input, fontSize: 14, padding: "8px 12px" }} type="password" value={pin} placeholder="Admin PIN"
+            onChange={(e) => setPin(e.target.value)} onKeyDown={(e) => e.key === "Enter" && joinAs("admin", pin)} />
+          <button style={btn("sm")} onClick={() => joinAs("admin", pin)}>Go</button>
+        </div>
+      )}
+      {dbError && <div style={{ fontSize: 12, color: "#e08080", marginBottom: 12 }}>⚠ Can't reach the database — try again in a minute.</div>}
 
       <div style={{ width: "100%", maxWidth: 360, textAlign: "left" }}>
-        <div style={{ fontSize: 11, letterSpacing: 3, textTransform: "uppercase", color: "#7a6030", marginBottom: 12, paddingBottom: 8, borderBottom: "1px solid rgba(201,168,76,0.2)" }}>
-          {catFetching ? "⟳ Syncing nominees from TGA website..." : `Nominees: ${catSource === "website" ? "✓ Live from TGA" : catSource === "cached" ? "Cached" : "Default"} · ${categories.length} categories`}
-        </div>
+        <div style={S.sectionLabel}>Who's in · {playerNames.length} player{playerNames.length === 1 ? "" : "s"}</div>
         {playerNames.length === 0 ? (
           <div style={{ fontSize: 13, color: "#5a5448" }}>No players yet — be the first!</div>
         ) : playerNames.map((n) => {
-          const p = players[n];
-          const done = categories.filter((c) => (p.picks?.[c.id] || []).filter(Boolean).length === 3).length;
+          const done = categories.filter((c) => (players[n].picks?.[c.id] || []).filter(Boolean).length === 3).length;
+          const complete = done === categories.length;
           return (
             <div key={n} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "8px 14px", background: "#1a1a26", border: "1px solid rgba(201,168,76,0.2)", borderRadius: 20, marginBottom: 8 }}>
               <span style={{ color: "#c9a84c", fontSize: 14 }}>🎮 {n}</span>
-              <span style={{ fontSize: 11, color: "#5a5448" }}>{done}/{categories.length} categories</span>
+              <span style={{ fontSize: 11, color: complete ? "#40a870" : "#5a5448" }}>{complete ? "✓ all set" : `${done}/${categories.length}`}</span>
             </div>
           );
         })}
@@ -402,7 +324,7 @@ function Splash({ nameInput, setNameInput, joinAs, players, catSource, catFetchi
 function Header({ currentUser, isAdmin, onExit }) {
   return (
     <div style={S.header}>
-      <div style={S.logo}>TGA Picks</div>
+      <div style={S.logo}>TGA Picks {SEASON}</div>
       <div style={{ fontSize: 12, color: "#8a8070", display: "flex", alignItems: "center", gap: 8 }}>
         <span style={{ color: "#e8e0cc" }}>{currentUser}</span>
         {isAdmin && <span style={{ fontSize: 10, color: "#c9a84c", padding: "2px 6px", border: "1px solid rgba(201,168,76,0.4)", borderRadius: 10 }}>admin</span>}
@@ -423,11 +345,8 @@ function TabBar({ tab, setTab, isAdmin }) {
   return (
     <div style={S.tabBar}>
       {tabs.map((t) => (
-        <button
-          key={t.id}
-          onClick={() => setTab(t.id)}
-          style={{ padding: "12px 20px", fontSize: 13, letterSpacing: 1, textTransform: "uppercase", border: "none", background: "transparent", color: tab === t.id ? "#c9a84c" : "#8a8070", cursor: "pointer", borderBottom: tab === t.id ? "2px solid #c9a84c" : "2px solid transparent", whiteSpace: "nowrap", fontFamily: "inherit" }}
-        >
+        <button key={t.id} onClick={() => setTab(t.id)}
+          style={{ padding: "12px 20px", fontSize: 13, letterSpacing: 1, textTransform: "uppercase", border: "none", background: "transparent", color: tab === t.id ? "#c9a84c" : "#8a8070", cursor: "pointer", borderBottom: tab === t.id ? "2px solid #c9a84c" : "2px solid transparent", whiteSpace: "nowrap", fontFamily: "inherit" }}>
           {t.label}
         </button>
       ))}
@@ -436,22 +355,36 @@ function TabBar({ tab, setTab, isAdmin }) {
 }
 
 // ─── Picks View ───────────────────────────────────────────────────────────
-function PicksView({ categories, players, currentUser, winners, locked, initialPicks, onSave, showToast }) {
+function PicksView({ winners, locked, now, initialPicks, onSave }) {
   const [picks, setPicks] = useState(initialPicks);
-  const [openCats, setOpenCats] = useState({});
+  const [openCats, setOpenCats] = useState(() => {
+    // Open the first unfinished category so people know where to start
+    const first = categories.find((c) => (initialPicks[c.id] || []).filter(Boolean).length < 3);
+    return first ? { [first.id]: true } : {};
+  });
   const saveTimer = useRef(null);
+  const dirty = useRef(false);
 
-  useEffect(() => { setPicks(initialPicks); }, [JSON.stringify(initialPicks)]);
+  // Only accept server updates when we have no unsaved local edits
+  useEffect(() => { if (!dirty.current) setPicks(initialPicks); }, [JSON.stringify(initialPicks)]);
 
   const done = categories.filter((c) => (picks[c.id] || []).filter(Boolean).length === 3).length;
+  const left = timeLeft(LOCK_TIME, now);
 
   function updatePick(catId, rank, value) {
     if (locked) return;
+    dirty.current = true;
     setPicks((prev) => {
       const updated = { ...prev, [catId]: [...(prev[catId] || ["", "", ""])] };
       updated[catId][rank] = value;
       clearTimeout(saveTimer.current);
-      saveTimer.current = setTimeout(() => onSave(updated), 800);
+      saveTimer.current = setTimeout(async () => { await onSave(updated); dirty.current = false; }, 700);
+      // Auto-advance: when a category is complete, open the next unfinished one
+      if (updated[catId].filter(Boolean).length === 3) {
+        const idx = categories.findIndex((c) => c.id === catId);
+        const next = categories.slice(idx + 1).find((c) => (updated[c.id] || []).filter(Boolean).length < 3);
+        if (next) setOpenCats({ [next.id]: true });
+      }
       return updated;
     });
   }
@@ -459,18 +392,18 @@ function PicksView({ categories, players, currentUser, winners, locked, initialP
   return (
     <div style={{ padding: 16, paddingBottom: 80 }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8, flexWrap: "wrap", gap: 8 }}>
-        <div style={{ fontSize: 11, letterSpacing: 3, textTransform: "uppercase", color: "#7a6030" }}>
-          Your selections — pick 3 and rank them per category
-        </div>
-        <div style={{ fontSize: 12, color: "#5a5448" }}>{done} / {categories.length} complete</div>
+        <div style={{ fontSize: 11, letterSpacing: 3, textTransform: "uppercase", color: "#7a6030" }}>Pick 3 and rank them</div>
+        <div style={{ fontSize: 12, color: done === categories.length ? "#40a870" : "#5a5448" }}>{done} / {categories.length} complete</div>
       </div>
-      <div style={{ background: "#1a1a26", borderRadius: 4, height: 4, marginBottom: 16, overflow: "hidden" }}>
+      <div style={{ background: "#1a1a26", borderRadius: 4, height: 4, marginBottom: 12, overflow: "hidden" }}>
         <div style={{ height: "100%", background: "#c9a84c", borderRadius: 4, width: `${Math.round(done / categories.length * 100)}%`, transition: "width 0.4s" }} />
       </div>
-      {locked && (
+      {locked ? (
         <div style={{ padding: "12px 16px", borderRadius: 6, marginBottom: 12, background: "rgba(201,168,76,0.08)", border: "1px solid rgba(201,168,76,0.5)", fontSize: 13, color: "#8a8070", textAlign: "center" }}>
-          <strong style={{ color: "#c9a84c" }}>Picks are locked.</strong> The show is live — sit back and watch the scores roll in!
+          <strong style={{ color: "#c9a84c" }}>Picks are locked.</strong> Sit back and watch the scoreboard.
         </div>
+      ) : (
+        <div style={{ fontSize: 12, color: "#8a8070", marginBottom: 12 }}>Saves automatically · you can change picks until {LOCK_LABEL} ({left} left)</div>
       )}
       {categories.map((cat) => {
         const catPicks = picks[cat.id] || ["", "", ""];
@@ -480,15 +413,13 @@ function PicksView({ categories, players, currentUser, winners, locked, initialP
 
         let statusEl;
         if (validCount === 0) statusEl = <span style={{ fontSize: 11, color: "#5a5448" }}>No picks</span>;
-        else if (validCount < 3) statusEl = <span style={{ fontSize: 11, color: "#c9a84c" }}>{validCount}/3 picked</span>;
-        else statusEl = <span style={{ fontSize: 11, color: "#40a870" }}>✓ Complete</span>;
+        else if (validCount < 3) statusEl = <span style={{ fontSize: 11, color: "#c9a84c" }}>{validCount}/3</span>;
+        else statusEl = <span style={{ fontSize: 11, color: "#40a870" }}>✓</span>;
 
         return (
-          <div key={cat.id} style={{ background: "#12121a", border: "1px solid rgba(201,168,76,0.2)", borderRadius: 8, marginBottom: 10, overflow: "hidden" }}>
-            <div
-              style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "12px 16px", cursor: "pointer" }}
-              onClick={() => setOpenCats((o) => ({ ...o, [cat.id]: !o[cat.id] }))}
-            >
+          <div key={cat.id} style={{ background: "#12121a", border: `1px solid ${isOpen ? "rgba(201,168,76,0.5)" : "rgba(201,168,76,0.2)"}`, borderRadius: 8, marginBottom: 10, overflow: "hidden" }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "12px 16px", cursor: "pointer" }}
+              onClick={() => setOpenCats((o) => ({ ...o, [cat.id]: !o[cat.id] }))}>
               <span style={{ fontSize: 14, color: "#e8e0cc" }}>{cat.name}</span>
               <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                 {winner && <span style={{ fontSize: 10, color: "#5a5448" }}>🏆 {winner.substring(0, 20)}{winner.length > 20 ? "…" : ""}</span>}
@@ -504,30 +435,23 @@ function PicksView({ categories, players, currentUser, winners, locked, initialP
                   const otherPicks = catPicks.filter((_, i) => i !== rank);
                   return (
                     <div key={rank} style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 8 }}>
-                      <div style={{ width: 28, height: 28, borderRadius: "50%", border: `1px solid ${rankColors[rank]}`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 10, fontWeight: "bold", color: rankColors[rank], flexShrink: 0, background: `${rankColors[rank]}18` }}>
-                        {rank + 1}
-                      </div>
+                      <div style={{ width: 28, height: 28, borderRadius: "50%", border: `1px solid ${rankColors[rank]}`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 10, fontWeight: "bold", color: rankColors[rank], flexShrink: 0, background: `${rankColors[rank]}18` }}>{rank + 1}</div>
                       <span style={{ fontSize: 10, color: "#5a5448", width: 52, flexShrink: 0 }}>{rankLabels[rank]}</span>
-                      <select
-                        disabled={locked}
-                        value={catPicks[rank] || ""}
+                      <select disabled={locked} value={catPicks[rank] || ""}
                         onChange={(e) => updatePick(cat.id, rank, e.target.value)}
-                        style={{ flex: 1, padding: "7px 10px", background: "#1f1f30", border: "1px solid rgba(201,168,76,0.2)", color: "#e8e0cc", fontSize: 13, borderRadius: 4, fontFamily: "inherit", outline: "none" }}
-                      >
+                        style={{ flex: 1, minWidth: 0, padding: "9px 10px", background: "#1f1f30", border: "1px solid rgba(201,168,76,0.2)", color: "#e8e0cc", fontSize: 14, borderRadius: 4, fontFamily: "inherit", outline: "none" }}>
                         <option value="">— Select —</option>
-                        {cat.nominees.map((n) => (
-                          <option key={n} value={n} disabled={otherPicks.includes(n)}>{n}</option>
-                        ))}
+                        {cat.nominees.map((n) => <option key={n} value={n} disabled={otherPicks.includes(n)}>{n}</option>)}
                       </select>
                     </div>
                   );
                 })}
                 {winner && (() => {
                   const rank = catPicks.indexOf(winner);
-                  const pts = [0, 3, 2, 1];
+                  const pts = [3, 2, 1];
                   return rank >= 0
                     ? <div style={{ marginTop: 8, padding: "8px 12px", borderRadius: 4, background: "rgba(64,168,112,0.12)", border: "1px solid rgba(64,168,112,0.3)", fontSize: 12, color: "#40a870" }}>🏆 You had {winner} at #{rank + 1} — +{pts[rank]} pts!</div>
-                    : <div style={{ marginTop: 8, padding: "8px 12px", borderRadius: 4, background: "rgba(90,84,72,0.3)", border: "1px solid rgba(90,84,72,0.4)", fontSize: 12, color: "#5a5448" }}>Winner: {winner} — not in your picks</div>;
+                    : <div style={{ marginTop: 8, padding: "8px 12px", borderRadius: 4, background: "rgba(90,84,72,0.3)", border: "1px solid rgba(90,84,72,0.4)", fontSize: 12, color: "#8a8070" }}>Winner: {winner} — not in your picks</div>;
                 })()}
               </div>
             )}
@@ -539,17 +463,21 @@ function PicksView({ categories, players, currentUser, winners, locked, initialP
 }
 
 // ─── Scoreboard View ──────────────────────────────────────────────────────
-function ScoreboardView({ categories, players, winners, calcScore, currentUser }) {
-  const playerNames = Object.keys(players);
-  const scored = playerNames.map((n) => ({ name: n, pts: calcScore(n) })).sort((a, b) => b.pts - a.pts);
+function rankPlayers(players, calc) {
+  return Object.keys(players)
+    .map((n) => ({ name: n, ...calc(n) }))
+    .sort((a, b) => b.pts - a.pts || b.firsts - a.firsts || a.name.localeCompare(b.name));
+}
+
+function ScoreboardView({ players, winners, calc, currentUser }) {
+  const scored = rankPlayers(players, calc);
   const wonCats = categories.filter((c) => winners[c.id]).length;
   const medals = ["🥇", "🥈", "🥉"];
+  const th = { padding: "8px 12px", fontSize: 11, letterSpacing: 1, textTransform: "uppercase", color: "#5a5448", borderBottom: "1px solid rgba(201,168,76,0.2)", fontWeight: "normal" };
 
   return (
     <div style={{ padding: 16 }}>
-      <div style={{ fontSize: 11, letterSpacing: 3, textTransform: "uppercase", color: "#7a6030", marginBottom: 16, paddingBottom: 8, borderBottom: "1px solid rgba(201,168,76,0.2)" }}>
-        Live Standings
-      </div>
+      <div style={S.sectionLabel}>Live Standings</div>
       {scored.length === 0 && <div style={{ textAlign: "center", padding: "40px 20px", color: "#5a5448", fontSize: 14 }}>No players yet</div>}
       <div style={{ display: "flex", gap: 12, marginBottom: 20, flexWrap: "wrap" }}>
         {scored.slice(0, 3).map((p, i) => (
@@ -567,9 +495,10 @@ function ScoreboardView({ categories, players, winners, calcScore, currentUser }
       <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
         <thead>
           <tr>
-            <th style={{ textAlign: "left", padding: "8px 12px", fontSize: 11, letterSpacing: 1, textTransform: "uppercase", color: "#5a5448", borderBottom: "1px solid rgba(201,168,76,0.2)", fontWeight: "normal" }}>#</th>
-            <th style={{ textAlign: "left", padding: "8px 12px", fontSize: 11, letterSpacing: 1, textTransform: "uppercase", color: "#5a5448", borderBottom: "1px solid rgba(201,168,76,0.2)", fontWeight: "normal" }}>Player</th>
-            <th style={{ textAlign: "right", padding: "8px 12px", fontSize: 11, letterSpacing: 1, textTransform: "uppercase", color: "#5a5448", borderBottom: "1px solid rgba(201,168,76,0.2)", fontWeight: "normal" }}>Points</th>
+            <th style={{ ...th, textAlign: "left" }}>#</th>
+            <th style={{ ...th, textAlign: "left" }}>Player</th>
+            <th style={{ ...th, textAlign: "right" }} title="Correct #1 picks — breaks ties">#1 hits</th>
+            <th style={{ ...th, textAlign: "right" }}>Points</th>
           </tr>
         </thead>
         <tbody>
@@ -580,55 +509,65 @@ function ScoreboardView({ categories, players, winners, calcScore, currentUser }
                 {p.name}
                 {p.name === currentUser && <span style={{ fontSize: 10, color: "#c9a84c", marginLeft: 6 }}>you</span>}
               </td>
+              <td style={{ padding: "10px 12px", textAlign: "right", color: "#8a8070" }}>{p.firsts}</td>
               <td style={{ padding: "10px 12px", textAlign: "right", fontSize: 18, color: "#c9a84c", fontWeight: "bold" }}>{p.pts}</td>
             </tr>
           ))}
         </tbody>
       </table>
+      <div style={{ fontSize: 11, color: "#5a5448", marginTop: 12 }}>Ties are broken by most correct #1 picks.</div>
     </div>
   );
 }
 
 // ─── Breakdown View ───────────────────────────────────────────────────────
-function BreakdownView({ categories, players, winners, calcScore, currentUser }) {
-  const [selectedPlayer, setSelectedPlayer] = useState(currentUser);
-  const playerNames = Object.keys(players);
+function BreakdownView({ players, winners, calc, currentUser, locked }) {
+  const playerNames = Object.keys(players).sort((a, b) => a.localeCompare(b));
+  const [selectedPlayer, setSelectedPlayer] = useState(players[currentUser] ? currentUser : playerNames[0]);
   const p = players[selectedPlayer];
+  // Other people's picks stay hidden until picks lock (no copying!)
+  const canSeePicks = locked || selectedPlayer === currentUser;
 
   return (
     <div style={{ padding: 16 }}>
-      <div style={{ fontSize: 11, letterSpacing: 3, textTransform: "uppercase", color: "#7a6030", marginBottom: 12, paddingBottom: 8, borderBottom: "1px solid rgba(201,168,76,0.2)" }}>
-        Category-by-category breakdown
-      </div>
-      <div style={{ marginBottom: 16, display: "flex", alignItems: "center", gap: 12 }}>
-        <select
-          value={selectedPlayer || ""}
-          onChange={(e) => setSelectedPlayer(e.target.value)}
-          style={{ padding: "7px 12px", background: "#1a1a26", border: "1px solid rgba(201,168,76,0.3)", color: "#e8e0cc", fontSize: 13, borderRadius: 4, fontFamily: "inherit" }}
-        >
+      <div style={S.sectionLabel}>Category-by-category breakdown</div>
+      <div style={{ marginBottom: 16, display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+        <select value={selectedPlayer || ""} onChange={(e) => setSelectedPlayer(e.target.value)}
+          style={{ padding: "7px 12px", background: "#1a1a26", border: "1px solid rgba(201,168,76,0.3)", color: "#e8e0cc", fontSize: 13, borderRadius: 4, fontFamily: "inherit" }}>
           {playerNames.map((n) => <option key={n} value={n}>{n}</option>)}
         </select>
-        <span style={{ fontSize: 14, color: "#c9a84c", fontWeight: "bold" }}>{calcScore(selectedPlayer)} pts total</span>
+        <span style={{ fontSize: 14, color: "#c9a84c", fontWeight: "bold" }}>{calc(selectedPlayer).pts} pts total</span>
       </div>
+      {!canSeePicks && <div style={{ fontSize: 12, color: "#8a8070", marginBottom: 12 }}>🙈 {selectedPlayer}'s picks are hidden until picks lock.</div>}
       <div style={{ background: "#12121a", border: "1px solid rgba(201,168,76,0.2)", borderRadius: 8, overflow: "hidden" }}>
         {!p ? (
           <div style={{ textAlign: "center", padding: "40px 20px", color: "#5a5448", fontSize: 14 }}>No picks yet</div>
         ) : categories.map((cat, idx) => {
           const catPicks = p.picks?.[cat.id] || [];
           const winner = winners[cat.id];
-          let pts = 0, ptLabel = "—", ptColor = "#5a5448";
+          let ptLabel = "", ptColor = "#5a5448";
           if (winner) {
             const rank = catPicks.indexOf(winner);
-            if (rank === 0) { pts = 3; ptLabel = "+3"; ptColor = "#c9a84c"; }
-            else if (rank === 1) { pts = 2; ptLabel = "+2"; ptColor = "#aaaaaa"; }
-            else if (rank === 2) { pts = 1; ptLabel = "+1"; ptColor = "#a0704a"; }
-            else { ptLabel = "0"; ptColor = "#5a5448"; }
+            if (rank === 0) { ptLabel = "+3"; ptColor = "#c9a84c"; }
+            else if (rank === 1) { ptLabel = "+2"; ptColor = "#aaaaaa"; }
+            else if (rank === 2) { ptLabel = "+1"; ptColor = "#a0704a"; }
+            else ptLabel = "0";
           }
           return (
-            <div key={cat.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "9px 14px", borderBottom: idx < categories.length - 1 ? "1px solid rgba(201,168,76,0.06)" : "none", fontSize: 13 }}>
-              <span style={{ color: "#8a8070", flex: 1 }}>{cat.name}</span>
-              <span style={{ color: "#5a5448", fontSize: 11, flex: 1 }}>{winner ? winner.substring(0, 28) + (winner.length > 28 ? "…" : "") : "—"}</span>
-              {winner && <span style={{ padding: "2px 10px", borderRadius: 10, fontSize: 11, fontWeight: "bold", background: `${ptColor}22`, color: ptColor, border: `1px solid ${ptColor}44` }}>{ptLabel}</span>}
+            <div key={cat.id} style={{ padding: "9px 14px", borderBottom: idx < categories.length - 1 ? "1px solid rgba(201,168,76,0.06)" : "none", fontSize: 13 }}>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                <span style={{ color: "#e8e0cc" }}>{cat.name}</span>
+                {winner && <span style={{ padding: "2px 10px", borderRadius: 10, fontSize: 11, fontWeight: "bold", background: `${ptColor}22`, color: ptColor, border: `1px solid ${ptColor}44` }}>{ptLabel}</span>}
+              </div>
+              {canSeePicks && (
+                <div style={{ fontSize: 11, color: "#8a8070", marginTop: 3 }}>
+                  {[0, 1, 2].map((r) => catPicks[r] ? (
+                    <span key={r} style={{ marginRight: 10, color: catPicks[r] === winner ? "#40a870" : "#8a8070" }}>{r + 1}. {catPicks[r]}</span>
+                  ) : null)}
+                  {catPicks.filter(Boolean).length === 0 && <span style={{ color: "#5a5448" }}>no picks</span>}
+                </div>
+              )}
+              {winner && <div style={{ fontSize: 11, color: "#5a5448", marginTop: 2 }}>🏆 {winner}</div>}
             </div>
           );
         })}
@@ -638,56 +577,40 @@ function BreakdownView({ categories, players, winners, calcScore, currentUser })
 }
 
 // ─── Admin View ───────────────────────────────────────────────────────────
-function AdminView({ categories, winners, locked, setWinner, toggleLock, players, calcScore, autoDetecting, lastAutoCheck, startAutoDetect, stopAutoDetect, fetchCategoriesFromWebsite, catFetching, catSource }) {
+function AdminView({ winners, manualLock, locked, now, setWinner, toggleLock, players }) {
   const announced = categories.filter((c) => winners[c.id]).length;
+  const autoLocked = now >= LOCK_TIME.getTime();
+  const names = Object.keys(players);
+  const complete = names.filter((n) => categories.every((c) => (players[n].picks?.[c.id] || []).filter(Boolean).length === 3));
 
   return (
     <div style={{ padding: 16 }}>
-      <div style={{ fontSize: 11, letterSpacing: 3, textTransform: "uppercase", color: "#7a6030", marginBottom: 16, paddingBottom: 8, borderBottom: "1px solid rgba(201,168,76,0.2)" }}>
-        Admin Panel
-      </div>
+      <div style={S.sectionLabel}>Admin Panel</div>
 
-      {/* Controls row */}
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 20 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 12, marginBottom: 20 }}>
         <div style={{ background: "#12121a", border: "1px solid rgba(201,168,76,0.2)", borderRadius: 8, padding: 14 }}>
           <div style={{ fontSize: 11, color: "#5a5448", marginBottom: 8, textTransform: "uppercase", letterSpacing: 1 }}>Picks lock</div>
-          <button style={locked ? btn("danger") : btn()} onClick={toggleLock}>
-            {locked ? "🔒 Locked — Unlock" : "🔓 Open — Lock Now"}
-          </button>
+          <div style={{ fontSize: 13, color: locked ? "#c84040" : "#40a870", marginBottom: 8 }}>
+            {locked ? "🔒 Locked" : `🔓 Open · auto-locks ${LOCK_LABEL}`}
+          </div>
+          {!autoLocked && (
+            <button style={manualLock ? btn("danger", { padding: "6px 14px", fontSize: 11 }) : btn("sm")} onClick={toggleLock}>
+              {manualLock ? "Remove early lock" : "Lock early"}
+            </button>
+          )}
         </div>
         <div style={{ background: "#12121a", border: "1px solid rgba(201,168,76,0.2)", borderRadius: 8, padding: 14 }}>
-          <div style={{ fontSize: 11, color: "#5a5448", marginBottom: 8, textTransform: "uppercase", letterSpacing: 1 }}>
-            Auto-detect winners
+          <div style={{ fontSize: 11, color: "#5a5448", marginBottom: 8, textTransform: "uppercase", letterSpacing: 1 }}>Players · {complete.length}/{names.length} finished</div>
+          <div style={{ fontSize: 12, color: "#8a8070", lineHeight: 1.6 }}>
+            {names.length === 0 ? "Nobody yet" : names.map((n) => (
+              <span key={n} style={{ marginRight: 10, color: complete.includes(n) ? "#40a870" : "#c9a84c" }}>{complete.includes(n) ? "✓" : "…"} {n}</span>
+            ))}
           </div>
-          <button
-            style={autoDetecting ? btn("danger") : btn("primary")}
-            onClick={autoDetecting ? stopAutoDetect : startAutoDetect}
-          >
-            {autoDetecting ? "⬛ Stop Watching" : "▶ Start Live Watch"}
-          </button>
-          {lastAutoCheck && <div style={{ fontSize: 10, color: "#5a5448", marginTop: 6 }}>Last check: {lastAutoCheck.toLocaleTimeString()}</div>}
-          {autoDetecting && <div style={{ fontSize: 11, color: "#40a870", marginTop: 4 }}>● Watching TGA live...</div>}
         </div>
       </div>
 
-      {/* Nominee refresh */}
-      <div style={{ background: "#12121a", border: "1px solid rgba(201,168,76,0.2)", borderRadius: 8, padding: 14, marginBottom: 20 }}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
-          <div>
-            <div style={{ fontSize: 13, color: "#e8e0cc", marginBottom: 4 }}>Nominees source</div>
-            <div style={{ fontSize: 12, color: "#5a5448" }}>
-              {catSource === "website" ? "✓ Live from TGA website" : catSource === "cached" ? "Cached from last fetch" : "Default / fallback"} · {categories.length} categories
-            </div>
-          </div>
-          <button style={btn()} onClick={fetchCategoriesFromWebsite} disabled={catFetching}>
-            {catFetching ? "⟳ Fetching..." : "Refresh Nominees"}
-          </button>
-        </div>
-      </div>
-
-      {/* Winner announcement */}
       <div style={{ fontSize: 11, letterSpacing: 2, textTransform: "uppercase", color: "#7a6030", marginBottom: 10 }}>
-        Announce winners — {announced}/{categories.length} announced
+        Announce winners — {announced}/{categories.length}
       </div>
       <div style={{ background: "#1a1a26", borderRadius: 4, height: 3, marginBottom: 16, overflow: "hidden" }}>
         <div style={{ height: "100%", background: "#c9a84c", width: `${Math.round(announced / categories.length * 100)}%` }} />
@@ -697,15 +620,11 @@ function AdminView({ categories, winners, locked, setWinner, toggleLock, players
         return (
           <div key={cat.id} style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", padding: "10px 14px", background: "#12121a", border: `1px solid ${winner ? "rgba(64,168,112,0.4)" : "rgba(201,168,76,0.15)"}`, borderRadius: 6, marginBottom: 8 }}>
             <span style={{ fontSize: 13, color: "#e8e0cc", flex: 1, minWidth: 140 }}>{cat.name}</span>
-            <select
-              value={winner || ""}
-              onChange={(e) => setWinner(cat.id, e.target.value)}
-              style={{ flex: 2, minWidth: 180, padding: "6px 10px", background: "#1f1f30", border: `1px solid ${winner ? "rgba(64,168,112,0.6)" : "rgba(201,168,76,0.2)"}`, color: winner ? "#40a870" : "#e8e0cc", fontSize: 12, borderRadius: 4, fontFamily: "inherit" }}
-            >
+            <select value={winner || ""} onChange={(e) => setWinner(cat.id, e.target.value)}
+              style={{ flex: 2, minWidth: 180, padding: "8px 10px", background: "#1f1f30", border: `1px solid ${winner ? "rgba(64,168,112,0.6)" : "rgba(201,168,76,0.2)"}`, color: winner ? "#40a870" : "#e8e0cc", fontSize: 13, borderRadius: 4, fontFamily: "inherit" }}>
               <option value="">— Not announced —</option>
               {cat.nominees.map((n) => <option key={n} value={n}>{n}</option>)}
             </select>
-            {winner && <span style={{ fontSize: 10, padding: "2px 8px", background: "rgba(64,168,112,0.15)", color: "#40a870", borderRadius: 10, border: "1px solid rgba(64,168,112,0.3)", whiteSpace: "nowrap" }}>✓ Announced</span>}
           </div>
         );
       })}
