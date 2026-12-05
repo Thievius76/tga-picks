@@ -67,11 +67,12 @@ const S = {
 };
 
 function btn(variant = "outline", extra = {}) {
-  const base = { padding: "10px 22px", border: "1px solid #c9a84c", background: "transparent", color: "#c9a84c", fontSize: 13, letterSpacing: 1, cursor: "pointer", borderRadius: 4, fontFamily: "inherit", transition: "all 0.2s", textTransform: "uppercase", ...extra };
-  if (variant === "primary") return { ...base, background: "#c9a84c", color: "#0a0a0f", fontWeight: "bold" };
-  if (variant === "danger") return { ...base, borderColor: "#c84040", color: "#c84040" };
-  if (variant === "sm") return { ...base, padding: "5px 12px", fontSize: 11 };
-  return base;
+  const base = { padding: "10px 22px", border: "1px solid #c9a84c", background: "transparent", color: "#c9a84c", fontSize: 13, letterSpacing: 1, cursor: "pointer", borderRadius: 4, fontFamily: "inherit", transition: "all 0.2s", textTransform: "uppercase" };
+  // `extra` is applied last so custom colors/sizes always win
+  if (variant === "primary") return { ...base, background: "#c9a84c", color: "#0a0a0f", fontWeight: "bold", ...extra };
+  if (variant === "danger") return { ...base, borderColor: "#c84040", color: "#c84040", ...extra };
+  if (variant === "sm") return { ...base, padding: "5px 12px", fontSize: 11, ...extra };
+  return { ...base, ...extra };
 }
 
 function timeLeft(target, now) {
@@ -219,6 +220,13 @@ export default function App() {
     showToast(value ? `🏆 Winner set: ${value}` : "Winner cleared");
   }
 
+  async function deletePlayer(name) {
+    const { error } = await supabase.from("tga_players").delete().eq("name", name);
+    if (error) { showToast("⚠ Couldn't remove — check connection"); return; }
+    showToast(`🗑 ${name} removed`);
+    loadPlayers();
+  }
+
   async function toggleLock() {
     const next = !manualLock;
     setManualLock(next);
@@ -246,6 +254,7 @@ export default function App() {
       )}
       {tab === "scores" && <ScoreboardView players={players} winners={winners} calc={calc} currentUser={currentUser} locked={locked} />}
       {tab === "breakdown" && <BreakdownView players={players} winners={winners} calc={calc} currentUser={currentUser} locked={locked} />}
+      {tab === "players" && isAdmin && <PlayersView players={players} calc={calc} onDelete={deletePlayer} />}
       {tab === "admin" && isAdmin && (
         <AdminView winners={winners} manualLock={manualLock} locked={locked} now={now}
           setWinner={setWinner} toggleLock={toggleLock} players={players} />
@@ -340,7 +349,7 @@ function TabBar({ tab, setTab, isAdmin }) {
     { id: "picks", label: "My Picks" },
     { id: "scores", label: "Scoreboard" },
     { id: "breakdown", label: "Breakdown" },
-    ...(isAdmin ? [{ id: "admin", label: "⚙ Admin" }] : []),
+    ...(isAdmin ? [{ id: "admin", label: "⚙ Admin" }, { id: "players", label: "👥 Players" }] : []),
   ];
   return (
     <div style={S.tabBar}>
@@ -745,6 +754,68 @@ function WinnerRow({ cat, winner, onPick }) {
         <option value="">— Not announced —</option>
         {cat.nominees.map((n) => <option key={n} value={n}>{n}</option>)}
       </select>
+    </div>
+  );
+}
+
+// ─── Players View (admin only) ────────────────────────────────────────────
+function PlayersView({ players, calc, onDelete }) {
+  const [confirm, setConfirm] = useState(null); // { name, step: 1 | 2 }
+  const names = Object.keys(players).sort((a, b) => a.localeCompare(b));
+  const progress = (n) => categories.filter((c) => (players[n].picks?.[c.id] || []).filter(Boolean).length === 3).length;
+  const lastSeen = (n) => {
+    const t = players[n].updated_at ? new Date(players[n].updated_at) : null;
+    return t ? t.toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "—";
+  };
+
+  return (
+    <div style={{ padding: 16 }}>
+      <div style={S.sectionLabel}>Players · {names.length}</div>
+      {names.length === 0 && <div style={{ fontSize: 13, color: "#5a5448" }}>Nobody has joined yet.</div>}
+      {names.map((n) => {
+        const done = progress(n);
+        const complete = done === categories.length;
+        return (
+          <div key={n} style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 14px", background: "#12121a", border: "1px solid rgba(201,168,76,0.2)", borderRadius: 8, marginBottom: 8 }}>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontSize: 15, color: "#e8e0cc", overflow: "hidden", textOverflow: "ellipsis" }}>🎮 {n}</div>
+              <div style={{ fontSize: 11, color: "#5a5448", marginTop: 3 }}>
+                <span style={{ color: complete ? "#40a870" : "#c9a84c" }}>{complete ? "✓ all picks in" : `${done}/${categories.length} picked`}</span>
+                {" · "}{calc(n).pts} pts · last saved {lastSeen(n)}
+              </div>
+            </div>
+            <button style={btn("danger", { padding: "6px 12px", fontSize: 11 })} onClick={() => setConfirm({ name: n, step: 1 })}>Remove</button>
+          </div>
+        );
+      })}
+      <div style={{ fontSize: 11, color: "#5a5448", marginTop: 12, lineHeight: 1.5 }}>
+        Removing a player deletes their picks and takes them off the scoreboard. They can rejoin by typing their name again (before picks lock) but will start from scratch.
+      </div>
+
+      {confirm && (
+        <div onClick={() => setConfirm(null)} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.7)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000, padding: 20 }}>
+          <div onClick={(e) => e.stopPropagation()} style={{ background: "#12121a", border: "1px solid #c84040", borderRadius: 10, padding: 22, maxWidth: 340, width: "100%", textAlign: "center" }}>
+            <div style={{ fontSize: 11, letterSpacing: 2, textTransform: "uppercase", color: "#5a5448", marginBottom: 6 }}>Step {confirm.step} of 2</div>
+            <div style={{ fontSize: 18, color: "#e8e0cc", marginBottom: 10 }}>{confirm.step === 1 ? `Remove ${confirm.name}?` : "Are you sure?"}</div>
+            <div style={{ fontSize: 13, color: "#8a8070", marginBottom: 20, lineHeight: 1.5 }}>
+              {confirm.step === 1
+                ? `This takes ${confirm.name} out of the game and off the scoreboard.`
+                : `All of ${confirm.name}'s picks will be permanently deleted. This can't be undone.`}
+            </div>
+            <div style={{ display: "flex", gap: 10, justifyContent: "center" }}>
+              <button style={btn("sm", { padding: "9px 16px", borderColor: "#5a5448", color: "#8a8070" })} onClick={() => setConfirm(null)}>Cancel</button>
+              <button
+                style={btn("danger", { padding: "9px 16px", fontSize: 11, ...(confirm.step === 2 ? { background: "#c84040", color: "#fff" } : {}) })}
+                onClick={() => {
+                  if (confirm.step === 1) setConfirm({ ...confirm, step: 2 });
+                  else { onDelete(confirm.name); setConfirm(null); }
+                }}>
+                {confirm.step === 1 ? "Yes, remove" : "Delete player"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
