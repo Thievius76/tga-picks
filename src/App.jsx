@@ -370,6 +370,53 @@ function PicksView({ winners, locked, now, initialPicks, onSave }) {
 
   const done = categories.filter((c) => (picks[c.id] || []).filter(Boolean).length === 3).length;
   const left = timeLeft(LOCK_TIME, now);
+  const [confirm, setConfirm] = useState(null); // { action: "reset" | "dice", step: 1 | 2 }
+
+  // Replace every pick at once and save right away
+  async function replaceAll(next) {
+    if (locked) return;
+    clearTimeout(saveTimer.current);
+    dirty.current = true;
+    setPicks(next);
+    const first = categories.find((c) => (next[c.id] || []).filter(Boolean).length < 3);
+    setOpenCats(first ? { [first.id]: true } : {});
+    await onSave(next);
+    dirty.current = false;
+  }
+
+  function rollDice() {
+    const next = {};
+    categories.forEach((c) => {
+      const pool = [...c.nominees];
+      for (let i = pool.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [pool[i], pool[j]] = [pool[j], pool[i]];
+      }
+      next[c.id] = pool.slice(0, 3);
+    });
+    return next;
+  }
+
+  async function runConfirmed(action) {
+    setConfirm(null);
+    if (action === "reset") await replaceAll({});
+    if (action === "dice") await replaceAll(rollDice());
+  }
+
+  const CONFIRM_TEXT = {
+    reset: {
+      title: "Reset all picks?",
+      1: "This clears your selections in every category.",
+      2: "Last chance — all of your picks will be erased. This can't be undone.",
+      yes: ["Yes, reset", "Erase everything"],
+    },
+    dice: {
+      title: "🎲 Roll the dice?",
+      1: "This randomly fills all 3 picks in every category.",
+      2: "Any picks you've already made will be replaced with random ones. This can't be undone.",
+      yes: ["Yes, roll", "Roll it!"],
+    },
+  };
 
   function updatePick(catId, rank, value) {
     if (locked) return;
@@ -405,8 +452,35 @@ function PicksView({ winners, locked, now, initialPicks, onSave }) {
           <strong style={{ color: "#c9a84c" }}>Picks are locked.</strong> Sit back and watch the scoreboard.
         </div>
       ) : (
-        <div style={{ fontSize: 12, color: "#8a8070", marginBottom: 12 }}>Saves automatically · you can change picks until {LOCK_LABEL} ({left} left)</div>
+        <>
+          <div style={{ fontSize: 12, color: "#8a8070", marginBottom: 12 }}>Saves automatically · you can change picks until {LOCK_LABEL} ({left} left)</div>
+          <div style={{ display: "flex", gap: 10, marginBottom: 14, flexWrap: "wrap" }}>
+            <button style={btn("sm", { flex: 1, padding: "9px 12px" })} onClick={() => setConfirm({ action: "dice", step: 1 })}>🎲 Roll the dice</button>
+            <button style={btn("danger", { flex: 1, padding: "9px 12px", fontSize: 11 })} onClick={() => setConfirm({ action: "reset", step: 1 })}>↺ Reset all picks</button>
+          </div>
+        </>
       )}
+      {confirm && (() => {
+        const t = CONFIRM_TEXT[confirm.action];
+        const isReset = confirm.action === "reset";
+        return (
+          <div onClick={() => setConfirm(null)} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.7)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000, padding: 20 }}>
+            <div onClick={(e) => e.stopPropagation()} style={{ background: "#12121a", border: `1px solid ${isReset ? "#c84040" : "#c9a84c"}`, borderRadius: 10, padding: 22, maxWidth: 340, width: "100%", textAlign: "center" }}>
+              <div style={{ fontSize: 11, letterSpacing: 2, textTransform: "uppercase", color: "#5a5448", marginBottom: 6 }}>Step {confirm.step} of 2</div>
+              <div style={{ fontSize: 18, color: "#e8e0cc", marginBottom: 10 }}>{confirm.step === 2 ? "Are you sure?" : t.title}</div>
+              <div style={{ fontSize: 13, color: "#8a8070", marginBottom: 20, lineHeight: 1.5 }}>{t[confirm.step]}</div>
+              <div style={{ display: "flex", gap: 10, justifyContent: "center" }}>
+                <button style={btn("sm", { padding: "9px 16px", borderColor: "#5a5448", color: "#8a8070" })} onClick={() => setConfirm(null)}>Cancel</button>
+                <button
+                  style={isReset ? btn("danger", { padding: "9px 16px", fontSize: 11, ...(confirm.step === 2 ? { background: "#c84040", color: "#fff" } : {}) }) : btn(confirm.step === 2 ? "primary" : "sm", { padding: "9px 16px" })}
+                  onClick={() => confirm.step === 1 ? setConfirm({ ...confirm, step: 2 }) : runConfirmed(confirm.action)}>
+                  {t.yes[confirm.step - 1]}
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
       {categories.map((cat) => {
         const catPicks = picks[cat.id] || ["", "", ""];
         const validCount = catPicks.filter(Boolean).length;
