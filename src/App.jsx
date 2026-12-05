@@ -91,7 +91,7 @@ const LOCK_LABEL = "Thu Dec 10 · 7:00 PM ET";
 // ─── Winner's Circle — past champions (shown until the first admin edit saves to the database)
 const HISTORY_KEY = "winners_circle"; // not season-scoped: carries over every year
 const DEFAULT_HISTORY = [
-  { year: 2025, name: "Zach" }, { year: 2024, name: "Nancy" }, { year: 2023, name: "Zach" },
+  { year: 2025, name: "Zach" }, { year: 2024, name: "Ron" }, { year: 2023, name: "Zach" },
   { year: 2022, name: "Matt" }, { year: 2021, name: "Zach" }, { year: 2020, name: "Zach" },
   { year: 2019, name: "Matt" }, { year: 2018, name: "Zach" }, { year: 2017, name: "Matt" },
   { year: 2016, name: "Matt" },
