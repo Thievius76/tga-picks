@@ -425,8 +425,28 @@ function PicksView({ winners, locked, now, initialPicks, onSave }) {
     return next;
   }
 
+  // Count empty slots so the button can say how many it will fill
+  const emptySlots = categories.reduce((n, c) => n + (3 - (picks[c.id] || []).filter(Boolean).length), 0);
+
+  // Keep every manual pick; fill only empty slots with random unused nominees
+  function autofillRest() {
+    const next = {};
+    categories.forEach((c) => {
+      const slots = [...(picks[c.id] || ["", "", ""])];
+      while (slots.length < 3) slots.push("");
+      const pool = c.nominees.filter((n) => !slots.includes(n));
+      for (let i = pool.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [pool[i], pool[j]] = [pool[j], pool[i]];
+      }
+      next[c.id] = slots.map((v) => v || pool.shift() || "");
+    });
+    return next;
+  }
+
   async function runConfirmed(action) {
     setConfirm(null);
+    if (action === "fill") await replaceAll(autofillRest());
     if (action === "reset") await replaceAll({});
     if (action === "dice") await replaceAll(rollDice());
   }
@@ -437,6 +457,12 @@ function PicksView({ winners, locked, now, initialPicks, onSave }) {
       1: "This clears your selections in every category.",
       2: "Last chance — all of your picks will be erased. This can't be undone.",
       yes: ["Yes, reset", "Erase everything"],
+    },
+    fill: {
+      steps: 1,
+      title: "✨ Autofill the rest?",
+      1: "Your picks stay exactly as they are. Every empty slot gets a random nominee you haven't already picked in that category.",
+      yes: ["Fill them in"],
     },
     dice: {
       title: "🎲 Roll the dice?",
@@ -482,6 +508,12 @@ function PicksView({ winners, locked, now, initialPicks, onSave }) {
       ) : (
         <>
           <div style={{ fontSize: 12, color: "#8a8070", marginBottom: 12 }}>Saves automatically · you can change picks until {LOCK_LABEL} ({left} left)</div>
+          {/* Shows once they've made at least one pick and something is still empty */}
+          {emptySlots > 0 && Object.values(picks).some((v) => (v || []).some(Boolean)) && (
+            <button style={btn("primary", { width: "100%", padding: "11px 12px", fontSize: 12, marginBottom: 10 })} onClick={() => setConfirm({ action: "fill", step: 1 })}>
+              ✨ Autofill all other categories
+            </button>
+          )}
           <div style={{ display: "flex", gap: 10, marginBottom: 14, flexWrap: "wrap" }}>
             <button style={btn("sm", { flex: 1, padding: "9px 12px" })} onClick={() => setConfirm({ action: "dice", step: 1 })}>🎲 Roll the dice</button>
             <button style={btn("danger", { flex: 1, padding: "9px 12px", fontSize: 11 })} onClick={() => setConfirm({ action: "reset", step: 1 })}>↺ Reset all picks</button>
@@ -494,14 +526,14 @@ function PicksView({ winners, locked, now, initialPicks, onSave }) {
         return (
           <div onClick={() => setConfirm(null)} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.7)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000, padding: 20 }}>
             <div onClick={(e) => e.stopPropagation()} style={{ background: "#12121a", border: `1px solid ${isReset ? "#c84040" : "#c9a84c"}`, borderRadius: 10, padding: 22, maxWidth: 340, width: "100%", textAlign: "center" }}>
-              <div style={{ fontSize: 11, letterSpacing: 2, textTransform: "uppercase", color: "#5a5448", marginBottom: 6 }}>Step {confirm.step} of 2</div>
+              {(t.steps || 2) > 1 && <div style={{ fontSize: 11, letterSpacing: 2, textTransform: "uppercase", color: "#5a5448", marginBottom: 6 }}>Step {confirm.step} of 2</div>}
               <div style={{ fontSize: 18, color: "#e8e0cc", marginBottom: 10 }}>{confirm.step === 2 ? "Are you sure?" : t.title}</div>
               <div style={{ fontSize: 13, color: "#8a8070", marginBottom: 20, lineHeight: 1.5 }}>{t[confirm.step]}</div>
               <div style={{ display: "flex", gap: 10, justifyContent: "center" }}>
                 <button style={btn("sm", { padding: "9px 16px", borderColor: "#5a5448", color: "#8a8070" })} onClick={() => setConfirm(null)}>Cancel</button>
                 <button
-                  style={isReset ? btn("danger", { padding: "9px 16px", fontSize: 11, ...(confirm.step === 2 ? { background: "#c84040", color: "#fff" } : {}) }) : btn(confirm.step === 2 ? "primary" : "sm", { padding: "9px 16px" })}
-                  onClick={() => confirm.step === 1 ? setConfirm({ ...confirm, step: 2 }) : runConfirmed(confirm.action)}>
+                  style={isReset ? btn("danger", { padding: "9px 16px", fontSize: 11, ...(confirm.step === 2 ? { background: "#c84040", color: "#fff" } : {}) }) : btn(confirm.step === (t.steps || 2) ? "primary" : "sm", { padding: "9px 16px" })}
+                  onClick={() => confirm.step < (t.steps || 2) ? setConfirm({ ...confirm, step: confirm.step + 1 }) : runConfirmed(confirm.action)}>
                   {t.yes[confirm.step - 1]}
                 </button>
               </div>
