@@ -657,6 +657,20 @@ function AdminView({ winners, manualLock, locked, now, setWinner, toggleLock, pl
   const autoLocked = now >= LOCK_TIME.getTime();
   const names = Object.keys(players);
   const complete = names.filter((n) => categories.every((c) => (players[n].picks?.[c.id] || []).filter(Boolean).length === 3));
+  const [query, setQuery] = useState("");
+  const searchRef = useRef(null);
+  const q = query.trim().toLowerCase();
+  // Matches category name, nominee name, or nominee initials ("gta" → Grand Theft Auto VI)
+  const initials = (s) => s.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).map((w) => w[0]).join("");
+  const matches = (c) => !q || c.name.toLowerCase().includes(q) ||
+    c.nominees.some((n) => n.toLowerCase().includes(q) || (q.length >= 2 && initials(n).startsWith(q)));
+  const pending = categories.filter((c) => !winners[c.id] && matches(c));
+  const done = categories.filter((c) => winners[c.id] && matches(c));
+  // After setting a winner, clear the search so you're ready for the next award
+  function pick(catId, value) {
+    setWinner(catId, value);
+    if (value) setQuery("");
+  }
 
   return (
     <div style={{ padding: 16 }}>
@@ -690,19 +704,47 @@ function AdminView({ winners, manualLock, locked, now, setWinner, toggleLock, pl
       <div style={{ background: "#1a1a26", borderRadius: 4, height: 3, marginBottom: 16, overflow: "hidden" }}>
         <div style={{ height: "100%", background: "#c9a84c", width: `${Math.round(announced / categories.length * 100)}%` }} />
       </div>
-      {categories.map((cat) => {
-        const winner = winners[cat.id];
-        return (
-          <div key={cat.id} style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", padding: "10px 14px", background: "#12121a", border: `1px solid ${winner ? "rgba(64,168,112,0.4)" : "rgba(201,168,76,0.15)"}`, borderRadius: 6, marginBottom: 8 }}>
-            <span style={{ fontSize: 13, color: "#e8e0cc", flex: 1, minWidth: 140 }}>{cat.name}</span>
-            <select value={winner || ""} onChange={(e) => setWinner(cat.id, e.target.value)}
-              style={{ flex: 2, minWidth: 180, padding: "8px 10px", background: "#1f1f30", border: `1px solid ${winner ? "rgba(64,168,112,0.6)" : "rgba(201,168,76,0.2)"}`, color: winner ? "#40a870" : "#e8e0cc", fontSize: 13, borderRadius: 4, fontFamily: "inherit" }}>
-              <option value="">— Not announced —</option>
-              {cat.nominees.map((n) => <option key={n} value={n}>{n}</option>)}
-            </select>
-          </div>
-        );
-      })}
+      {/* Search — sticks under the tab bar while scrolling */}
+      <div style={{ position: "sticky", top: 49, zIndex: 5, background: "#0a0a0f", padding: "8px 0 12px" }}>
+        <div style={{ position: "relative" }}>
+          <input ref={searchRef} value={query} onChange={(e) => setQuery(e.target.value)}
+            placeholder="🔍 Search category or nominee…" autoComplete="off"
+            style={{ ...S.input, textAlign: "left", fontSize: 15, padding: "11px 40px 11px 14px" }} />
+          {query && (
+            <button onClick={() => { setQuery(""); searchRef.current?.focus(); }}
+              style={{ position: "absolute", right: 6, top: "50%", transform: "translateY(-50%)", background: "transparent", border: "none", color: "#8a8070", fontSize: 18, cursor: "pointer", padding: "4px 8px" }}>×</button>
+          )}
+        </div>
+      </div>
+
+      <div style={{ fontSize: 11, letterSpacing: 2, textTransform: "uppercase", color: "#c9a84c", margin: "4px 0 10px" }}>
+        Not announced · {pending.length}
+      </div>
+      {pending.length === 0 && (
+        <div style={{ fontSize: 13, color: "#5a5448", marginBottom: 16 }}>
+          {q ? "No unannounced categories match." : "🎉 Every category has a winner!"}
+        </div>
+      )}
+      {pending.map((cat) => <WinnerRow key={cat.id} cat={cat} winner={winners[cat.id]} onPick={pick} />)}
+
+      <div style={{ fontSize: 11, letterSpacing: 2, textTransform: "uppercase", color: "#40a870", margin: "24px 0 10px", paddingTop: 16, borderTop: "1px solid rgba(201,168,76,0.2)" }}>
+        Announced · {done.length}
+      </div>
+      {done.length === 0 && <div style={{ fontSize: 13, color: "#5a5448" }}>{q ? "No announced categories match." : "Nothing announced yet."}</div>}
+      {done.map((cat) => <WinnerRow key={cat.id} cat={cat} winner={winners[cat.id]} onPick={pick} />)}
+    </div>
+  );
+}
+
+function WinnerRow({ cat, winner, onPick }) {
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", padding: "10px 14px", background: "#12121a", border: `1px solid ${winner ? "rgba(64,168,112,0.4)" : "rgba(201,168,76,0.15)"}`, borderRadius: 6, marginBottom: 8 }}>
+      <span style={{ fontSize: 13, color: winner ? "#8a8070" : "#e8e0cc", flex: 1, minWidth: 140 }}>{winner ? "✓ " : ""}{cat.name}</span>
+      <select value={winner || ""} onChange={(e) => onPick(cat.id, e.target.value)}
+        style={{ flex: 2, minWidth: 180, padding: "8px 10px", background: "#1f1f30", border: `1px solid ${winner ? "rgba(64,168,112,0.6)" : "rgba(201,168,76,0.2)"}`, color: winner ? "#40a870" : "#e8e0cc", fontSize: 13, borderRadius: 4, fontFamily: "inherit" }}>
+        <option value="">— Not announced —</option>
+        {cat.nominees.map((n) => <option key={n} value={n}>{n}</option>)}
+      </select>
     </div>
   );
 }
