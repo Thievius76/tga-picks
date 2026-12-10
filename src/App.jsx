@@ -89,6 +89,7 @@ function timeLeft(target, now) {
 const LOCK_LABEL = "Thu Dec 10 · 7:00 PM ET";
 
 // Names that can't join as a player (compared ignoring case, spaces and punctuation)
+const OPENS_KEY = `${PK}_opens`; // per-player count of times they opened their picks page
 const BLOCKED_NAMES = ["ron", "ronald"];
 const isBlockedName = (n) => BLOCKED_NAMES.includes(n.toLowerCase().replace(/[^a-z]/g, ""));
 
@@ -181,7 +182,7 @@ export default function App() {
     setDbError(false);
     const map = {};
     (data || []).forEach((p) => {
-      if (p.picks && p.picks[PK]) map[p.name] = { ...p, picks: p.picks[PK] };
+      if (p.picks && p.picks[PK]) map[p.name] = { ...p, picks: p.picks[PK], opens: p.picks[OPENS_KEY] || 0 };
     });
     setPlayers(map);
     return map;
@@ -210,9 +211,16 @@ export default function App() {
     const name = existing || typed;
     if (!existing) {
       if (locked) { showToast("Picks are locked — joining is closed"); return; }
-      const { error } = await supabase.from("tga_players").upsert({ name, picks: { [PK]: {} }, updated_at: new Date().toISOString() }, { onConflict: "name" });
+      const { error } = await supabase.from("tga_players").upsert({ name, picks: { [PK]: {}, [OPENS_KEY]: 1 }, updated_at: new Date().toISOString() }, { onConflict: "name" });
       if (error) { showToast("⚠ Couldn't join — check connection"); return; }
       await loadPlayers();
+    } else {
+      // Count this visit. Read the latest row first so nothing else gets overwritten.
+      const { data: row } = await supabase.from("tga_players").select("*").eq("name", name).maybeSingle();
+      if (row?.picks) {
+        await supabase.from("tga_players").upsert({ name, picks: { ...row.picks, [OPENS_KEY]: (row.picks[OPENS_KEY] || 0) + 1 }, updated_at: row.updated_at }, { onConflict: "name" });
+        await loadPlayers();
+      }
     }
     setIsAdmin(false);
     setCurrentUser(name);
@@ -223,7 +231,7 @@ export default function App() {
   async function savePicks(picks) {
     if (!currentUser || isAdmin) return;
     if (manualLock || Date.now() >= LOCK_TIME.getTime()) { showToast("🔒 Picks are locked"); return; }
-    const { error } = await supabase.from("tga_players").upsert({ name: currentUser, picks: { [PK]: picks }, updated_at: new Date().toISOString() }, { onConflict: "name" });
+    const { error } = await supabase.from("tga_players").upsert({ name: currentUser, picks: { [PK]: picks, [OPENS_KEY]: players[currentUser]?.opens || 0 }, updated_at: new Date().toISOString() }, { onConflict: "name" });
     if (error) { showToast("⚠ Not saved — check connection"); return; }
     showToast("✓ Picks saved");
     loadPlayers();
@@ -848,7 +856,7 @@ function PlayersView({ players, calc, onDelete }) {
               <div style={{ fontSize: 15, color: "#e8e0cc", overflow: "hidden", textOverflow: "ellipsis" }}>🎮 {n}</div>
               <div style={{ fontSize: 11, color: "#5a5448", marginTop: 3 }}>
                 <span style={{ color: complete ? "#40a870" : "#c9a84c" }}>{complete ? "✓ all picks in" : `${done}/${categories.length} picked`}</span>
-                {" · "}{calc(n).pts} pts · last saved {lastSeen(n)}
+                {" · "}{calc(n).pts} pts · opened {players[n].opens || 0}× · last saved {lastSeen(n)}
               </div>
             </div>
             <button style={btn("danger", { padding: "6px 12px", fontSize: 11 })} onClick={() => setConfirm({ name: n, step: 1 })}>Remove</button>
@@ -856,7 +864,8 @@ function PlayersView({ players, calc, onDelete }) {
         );
       })}
       <div style={{ fontSize: 11, color: "#5a5448", marginTop: 12, lineHeight: 1.5 }}>
-        Removing a player deletes their picks and takes them off the scoreboard. They can rejoin by typing their name again (before picks lock) but will start from scratch.
+        "Opened" counts each time a player enters their picks page, starting from the moment this update went live. Earlier visits weren't tracked.
+        <br /><br />Removing a player deletes their picks and takes them off the scoreboard. They can rejoin by typing their name again (before picks lock) but will start from scratch.
       </div>
 
       {confirm && (
