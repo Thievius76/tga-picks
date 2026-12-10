@@ -88,6 +88,10 @@ function timeLeft(target, now) {
 
 const LOCK_LABEL = "Thu Dec 10 · 7:00 PM ET";
 
+// Names that can't join as a player (compared ignoring case, spaces and punctuation)
+const BLOCKED_NAMES = ["ron", "ronald"];
+const isBlockedName = (n) => BLOCKED_NAMES.includes(n.toLowerCase().replace(/[^a-z]/g, ""));
+
 // ─── Winner's Circle — past champions (shown until the first admin edit saves to the database)
 const HISTORY_KEY = "winners_circle"; // not season-scoped: carries over every year
 const DEFAULT_HISTORY = [
@@ -124,6 +128,7 @@ export default function App() {
   const [manualLock, setManualLock] = useState(false);
   const [dbError, setDbError] = useState(false);
   const [toast, setToast] = useState(null);
+  const [accessDenied, setAccessDenied] = useState(false);
   const [history, setHistory] = useState(DEFAULT_HISTORY);
   const [now, setNow] = useState(Date.now());
 
@@ -199,6 +204,7 @@ export default function App() {
       return;
     }
     if (!typed) { showToast("Enter your name first!"); return; }
+    if (isBlockedName(typed)) { setAccessDenied(true); return; }
     // Match an existing player regardless of capitalization ("zach" = "Zach")
     const existing = Object.keys(players).find((n) => n.toLowerCase() === typed.toLowerCase());
     const name = existing || typed;
@@ -255,7 +261,8 @@ export default function App() {
 
   if (screen === "splash") return (
     <Splash nameInput={nameInput} setNameInput={setNameInput} joinAs={joinAs}
-      players={players} locked={locked} now={now} dbError={dbError} toast={toast} />
+      players={players} locked={locked} now={now} dbError={dbError} toast={toast}
+      accessDenied={accessDenied} closeDenied={() => setAccessDenied(false)} />
   );
 
   return (
@@ -287,7 +294,7 @@ export default function App() {
 }
 
 // ─── Splash Screen ────────────────────────────────────────────────────────
-function Splash({ nameInput, setNameInput, joinAs, players, locked, now, dbError, toast }) {
+function Splash({ nameInput, setNameInput, joinAs, players, locked, now, dbError, toast, accessDenied, closeDenied }) {
   const [showPin, setShowPin] = useState(false);
   const [pin, setPin] = useState("");
   const playerNames = Object.keys(players).sort((a, b) => a.localeCompare(b));
@@ -338,6 +345,15 @@ function Splash({ nameInput, setNameInput, joinAs, players, locked, now, dbError
           );
         })}
       </div>
+      {accessDenied && (
+        <div onClick={closeDenied} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.75)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000, padding: 20 }}>
+          <div onClick={(e) => e.stopPropagation()} style={{ background: "#12121a", border: "1px solid #c84040", borderRadius: 10, padding: 24, maxWidth: 320, width: "100%", textAlign: "center" }}>
+            <div style={{ fontSize: 36, marginBottom: 8 }}>🚫</div>
+            <div style={{ fontSize: 20, color: "#e08080", marginBottom: 18 }}>You Do Not Have Access</div>
+            <button style={btn("danger", { padding: "9px 22px", fontSize: 11 })} onClick={closeDenied}>OK</button>
+          </div>
+        </div>
+      )}
       {toast && (
         <div style={{ position: "fixed", bottom: 24, left: "50%", transform: "translateX(-50%)", background: "#1a1a26", border: "1px solid rgba(201,168,76,0.5)", color: "#e8e0cc", padding: "10px 20px", borderRadius: 6, fontSize: 13, zIndex: 999 }}>
           {toast}
