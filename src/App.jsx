@@ -90,6 +90,19 @@ const LOCK_LABEL = "Thu Dec 10 · 7:00 PM ET";
 
 // Names that can't join as a player (compared ignoring case, spaces and punctuation)
 const OPENS_KEY = `${PK}_opens`; // per-player count of times they opened their picks page
+// Keep any picks already made; fill every empty slot with a random unused nominee
+function fillEmpty(picks) {
+  const next = {};
+  categories.forEach((c) => {
+    const slots = [...(picks[c.id] || [])];
+    while (slots.length < 3) slots.push("");
+    const pool = c.nominees.filter((n) => !slots.includes(n));
+    for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+    next[c.id] = slots.map((v) => v || pool.shift() || "");
+  });
+  return next;
+}
+
 const BLOCKED_NAMES = ["ron", "ronald"];
 const isBlockedName = (n) => BLOCKED_NAMES.includes(n.toLowerCase().replace(/[^a-z]/g, ""));
 
@@ -251,6 +264,19 @@ export default function App() {
     await upsertState(HISTORY_KEY, { list });
   }
 
+  // Admin override: works even after the lock, but not once winners are being announced
+  async function adminRoll(name) {
+    if (!isAdmin) return;
+    if (Object.keys(winners).length > 0) { showToast("Winners already announced — picks can't be filled now"); return; }
+    const { data: row, error } = await supabase.from("tga_players").select("*").eq("name", name).maybeSingle();
+    if (error || !row) { showToast("⚠ Couldn't load that player"); return; }
+    const filled = fillEmpty(row.picks?.[PK] || {});
+    const { error: e2 } = await supabase.from("tga_players").upsert({ name, picks: { ...row.picks, [PK]: filled }, updated_at: new Date().toISOString() }, { onConflict: "name" });
+    if (e2) { showToast("⚠ Couldn't save — try again"); return; }
+    showToast(`🎲 Picks filled in for ${name}`);
+    loadPlayers();
+  }
+
   async function deletePlayer(name) {
     const { error } = await supabase.from("tga_players").delete().eq("name", name);
     if (error) { showToast("⚠ Couldn't remove — check connection"); return; }
@@ -287,7 +313,7 @@ export default function App() {
       {tab === "scores" && <ScoreboardView players={players} winners={winners} calc={calc} currentUser={currentUser} locked={locked} />}
       {tab === "breakdown" && <BreakdownView players={players} winners={winners} calc={calc} currentUser={currentUser} locked={locked} />}
       {tab === "circle" && <WinnersCircleView history={history} isAdmin={isAdmin} onSave={saveHistory} showToast={showToast} playerNames={Object.keys(players)} />}
-      {tab === "players" && isAdmin && <PlayersView players={players} calc={calc} onDelete={deletePlayer} />}
+      {tab === "players" && isAdmin && <PlayersView players={players} calc={calc} onDelete={deletePlayer} onRoll={adminRoll} winnersStarted={Object.keys(winners).length > 0} />}
       {tab === "admin" && isAdmin && (
         <AdminView winners={winners} manualLock={manualLock} locked={locked} now={now}
           setWinner={setWinner} toggleLock={toggleLock} players={players} />
@@ -834,14 +860,15 @@ function WinnerRow({ cat, winner, onPick }) {
 }
 
 // ─── Players View (admin only) ────────────────────────────────────────────
-function PlayersView({ players, calc, onDelete }) {
-  const [confirm, setConfirm] = useState(null); // { name, step: 1 | 2 }
+function PlayersView({ players, calc, onDelete, onRoll, winnersStarted }) {
+  const [confirm, setConfirm] = useState(null); // { name, step: 1 | 2, type: "delete" | "roll" }
   const names = Object.keys(players).sort((a, b) => a.localeCompare(b));
   const progress = (n) => categories.filter((c) => (players[n].picks?.[c.id] || []).filter(Boolean).length === 3).length;
   const lastSeen = (n) => {
     const t = players[n].updated_at ? new Date(players[n].updated_at) : null;
     return t ? t.toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "—";
   };
+  const isRoll = confirm?.type === "roll";
 
   return (
     <div style={{ padding: 16 }}>
@@ -851,7 +878,7 @@ function PlayersView({ players, calc, onDelete }) {
         const done = progress(n);
         const complete = done === categories.length;
         return (
-          <div key={n} style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 14px", background: "#12121a", border: "1px solid rgba(201,168,76,0.2)", borderRadius: 8, marginBottom: 8 }}>
+          <div key={n} style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 14px", background: "#12121a", border: "1px solid rgba(201,168,76,0.2)", borderRadius: 8, marginBottom: 8 }}>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontSize: 15, color: "#e8e0cc", overflow: "hidden", textOverflow: "ellipsis" }}>🎮 {n}</div>
               <div style={{ fontSize: 11, color: "#5a5448", marginTop: 3 }}>
@@ -859,34 +886,45 @@ function PlayersView({ players, calc, onDelete }) {
                 {" · "}{calc(n).pts} pts · opened {players[n].opens || 0}× · last saved {lastSeen(n)}
               </div>
             </div>
-            <button style={btn("danger", { padding: "6px 12px", fontSize: 11 })} onClick={() => setConfirm({ name: n, step: 1 })}>Remove</button>
+            {!complete && (
+              <button disabled={winnersStarted} style={btn("sm", { padding: "6px 10px", fontSize: 11, opacity: winnersStarted ? 0.35 : 1 })}
+                onClick={() => setConfirm({ name: n, step: 1, type: "roll" })}>🎲 Roll</button>
+            )}
+            <button style={btn("danger", { padding: "6px 10px", fontSize: 11 })} onClick={() => setConfirm({ name: n, step: 1, type: "delete" })}>Remove</button>
           </div>
         );
       })}
       <div style={{ fontSize: 11, color: "#5a5448", marginTop: 12, lineHeight: 1.5 }}>
-        "Opened" counts each time a player enters their picks page, starting from the moment this update went live. Earlier visits weren't tracked.
+        🎲 Roll fills a player's empty slots with random picks, even after the lock. Anything they already picked stays. It turns off once winners start being announced.
+        <br /><br />"Opened" counts each time a player enters their picks page, starting from the moment that update went live. Earlier visits weren't tracked.
         <br /><br />Removing a player deletes their picks and takes them off the scoreboard. They can rejoin by typing their name again (before picks lock) but will start from scratch.
       </div>
 
       {confirm && (
         <div onClick={() => setConfirm(null)} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.7)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000, padding: 20 }}>
-          <div onClick={(e) => e.stopPropagation()} style={{ background: "#12121a", border: "1px solid #c84040", borderRadius: 10, padding: 22, maxWidth: 340, width: "100%", textAlign: "center" }}>
+          <div onClick={(e) => e.stopPropagation()} style={{ background: "#12121a", border: `1px solid ${isRoll ? "#c9a84c" : "#c84040"}`, borderRadius: 10, padding: 22, maxWidth: 340, width: "100%", textAlign: "center" }}>
             <div style={{ fontSize: 11, letterSpacing: 2, textTransform: "uppercase", color: "#5a5448", marginBottom: 6 }}>Step {confirm.step} of 2</div>
-            <div style={{ fontSize: 18, color: "#e8e0cc", marginBottom: 10 }}>{confirm.step === 1 ? `Remove ${confirm.name}?` : "Are you sure?"}</div>
+            <div style={{ fontSize: 18, color: "#e8e0cc", marginBottom: 10 }}>
+              {confirm.step === 2 ? "Are you sure?" : isRoll ? `🎲 Roll for ${confirm.name}?` : `Remove ${confirm.name}?`}
+            </div>
             <div style={{ fontSize: 13, color: "#8a8070", marginBottom: 20, lineHeight: 1.5 }}>
-              {confirm.step === 1
-                ? `This takes ${confirm.name} out of the game and off the scoreboard.`
-                : `All of ${confirm.name}'s picks will be permanently deleted. This can't be undone.`}
+              {isRoll
+                ? (confirm.step === 1
+                    ? `Fills ${confirm.name}'s empty slots with random picks, overriding the lock. Picks they already made are kept.`
+                    : `${confirm.name} will be locked in with random picks for the rest of the show.`)
+                : (confirm.step === 1
+                    ? `This takes ${confirm.name} out of the game and off the scoreboard.`
+                    : `All of ${confirm.name}'s picks will be permanently deleted. This can't be undone.`)}
             </div>
             <div style={{ display: "flex", gap: 10, justifyContent: "center" }}>
               <button style={btn("sm", { padding: "9px 16px", borderColor: "#5a5448", color: "#8a8070" })} onClick={() => setConfirm(null)}>Cancel</button>
               <button
-                style={btn("danger", { padding: "9px 16px", fontSize: 11, ...(confirm.step === 2 ? { background: "#c84040", color: "#fff" } : {}) })}
+                style={isRoll ? btn(confirm.step === 2 ? "primary" : "sm", { padding: "9px 16px" }) : btn("danger", { padding: "9px 16px", fontSize: 11, ...(confirm.step === 2 ? { background: "#c84040", color: "#fff" } : {}) })}
                 onClick={() => {
                   if (confirm.step === 1) setConfirm({ ...confirm, step: 2 });
-                  else { onDelete(confirm.name); setConfirm(null); }
+                  else { (isRoll ? onRoll : onDelete)(confirm.name); setConfirm(null); }
                 }}>
-                {confirm.step === 1 ? "Yes, remove" : "Delete player"}
+                {isRoll ? (confirm.step === 1 ? "Yes, roll" : "Roll it!") : (confirm.step === 1 ? "Yes, remove" : "Delete player")}
               </button>
             </div>
           </div>
